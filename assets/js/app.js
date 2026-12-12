@@ -255,14 +255,37 @@
     var band = E.levelBand(level);
     var chosen = last ? last.trigger : "";
 
-    view.innerHTML =
-      '<section class="sec"><div class="card pad-lg">' +
-      '<button class="sosbtn" id="sosBtn" type="button"><span class="sosdot" aria-hidden="true"></span>' + E.esc(D.reset.trigger) + "</button>" +
-      '<p class="tiny" style="text-align:center;margin:10px 0 0">点一下，60 秒把注意力拉回现在 · 不用写字，不用出声</p>' +
-      '<p class="tiny" style="text-align:center;margin:4px 0 0"><a href="#/what">第一次来？先看反刍是什么</a></p>' +
-      "</div></section>" +
+    var now = new Date();
+    var hh = now.getHours();
+    var greet = hh < 6 ? "夜深了" : hh < 11 ? "早上好" : hh < 14 ? "中午好" : hh < 18 ? "下午好" : "晚上好";
+    var week = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][now.getDay()];
 
-      '<section class="sec"><div class="card pad-lg">' +
+    view.innerHTML =
+      '<section class="hero">' +
+      '<p class="hero-date">' + (now.getMonth() + 1) + " 月 " + now.getDate() + " 日 · " + week + "</p>" +
+      '<h2 class="hero-hello">' + greet + "</h2>" +
+      '<p class="hero-sub">先量一下，再决定要不要接着想</p>' +
+      '<button class="hero-hint" id="heroMore" type="button">往下看 <span aria-hidden="true">↓</span></button>' +
+      "</section>" +
+
+      '<section class="sec" id="nowSec">' +
+      '<h2 class="now-head"><span class="sp" aria-hidden="true">✧</span>现在可以</h2>' +
+      '<div class="now-row">' +
+      '<a class="tile sand" href="#/reset"><span class="tile-i"><span class="sosdot" aria-hidden="true"></span></span>' +
+      '<span class="tile-t">我脑子好乱</span><span class="tile-s">60 秒重启 · 不用写字，不用出声</span></a>' +
+      '<button class="tile" type="button" data-scroll="#lvCard"><span class="tile-i" aria-hidden="true">◎</span>' +
+      '<span class="tile-t">量一下强度</span><span class="tile-s">0–10，先看清再决定</span></button>' +
+      '<a class="tile" href="#/break"><span class="tile-i" aria-hidden="true">◱</span>' +
+      '<span class="tile-t">拿一张打断卡</span><span class="tile-s">1–3 分钟就能做完</span></a>' +
+      '<a class="tile" href="#/journal"><span class="tile-i" aria-hidden="true">✎</span>' +
+      '<span class="tile-t">写下来分流</span><span class="tile-s">看看是在绕，还是能行动</span></a>' +
+      '<a class="tile" href="#/scale"><span class="tile-i" aria-hidden="true">▤</span>' +
+      '<span class="tile-t">自评一次</span><span class="tile-s">10 个问题，约 2 分钟</span></a>' +
+      "</div>" +
+      '<p class="now-first"><a href="#/what">第一次来？先看反刍是什么</a></p>' +
+      "</section>" +
+
+      '<section class="sec" id="lvCard"><div class="card pad-lg">' +
       '<div class="row between"><div><span class="small muted">现在脑子里绕圈的强度</span>' +
       '<div class="big" id="lvNum">' + level + '<span class="small" style="font-weight:400"> / 10</span></div>' +
       '<span class="pill" id="lvPill">' + E.esc(band.label) + "</span></div>" +
@@ -297,7 +320,13 @@
       '<div class="card">' + trendBlock() + "</div></section>";
 
     var lv = $("#lv"), said = $("#said");
-    $("#sosBtn").addEventListener("click", function () { location.hash = "#/reset"; });
+    $("#heroMore").addEventListener("click", function () { $("#nowSec").scrollIntoView({ behavior: "smooth", block: "start" }); });
+    $$(".tile[data-scroll]").forEach(function (t) {
+      t.addEventListener("click", function () {
+        var el = $(t.dataset.scroll);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
     lv.addEventListener("input", function () {
       var b = E.levelBand(+lv.value);
       $("#lvNum").innerHTML = lv.value + '<span class="small" style="font-weight:400"> / 10</span>';
@@ -1233,7 +1262,7 @@
     }
     var name = ROUTES[seg[0]] ? seg[0] : "today";
     var meta = TITLES[name];
-    pageTitle.textContent = meta[0]; pageSub.textContent = meta[1];
+    pageTitle.textContent = meta[0]; pageSub.textContent = name === "today" ? "" : meta[1];
     backBtn.hidden = !!TABS[name];
     ROUTES[name]();
     markTab(name === "talk" ? "#/more" : "#/" + name);
