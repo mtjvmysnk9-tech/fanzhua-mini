@@ -154,9 +154,20 @@ window.RUMI_ENGINE = (function (D) {
     return { node: to, say: n.ask, hint: n.hint };
   }
 
+  /* 重启称号：只按本机完成的次数算，没有任何服务端参与 */
+  function resetBadges(resets) {
+    var r = resets || {}, total = r.total || 0, by = r.byMode || {};
+    return D.reset.badges.filter(function (b) {
+      var need = b.need || {};
+      if (need.total) return total >= need.total;
+      if (need.mode) return (by[need.mode] || 0) >= need.count;
+      return false;
+    }).map(function (b) { return { id: b.id, name: b.name, note: b.note }; });
+  }
+
   return {
     esc: esc, classify: classify, isCrisis: isCrisis, levelBand: levelBand,
     dayKey: dayKey, lastNDays: lastNDays, suggest: suggest, coach: coach,
-    coachStep: coachStep, KIND_LABEL: KIND_LABEL, findWords: findWords
+    coachStep: coachStep, resetBadges: resetBadges, KIND_LABEL: KIND_LABEL, findWords: findWords
   };
 })(window.RUMI_DATA);

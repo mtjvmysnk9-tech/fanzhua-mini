@@ -5,7 +5,7 @@
   /* ---------------- 存储 ---------------- */
   var K = D.storageKey;
   function blank() {
-    return { checks: [], breaks: [], journal: [], actions: [], writing: [], scale: null, coach: [], coachState: { node: "s1", done: false }, worry: { time: "19:30", list: "" }, nextCard: { fixed: "", mine: "", act: "" }, device: "", upload: false };
+    return { checks: [], breaks: [], journal: [], actions: [], writing: [], scale: null, coach: [], coachState: { node: "s1", done: false }, worry: { time: "19:30", list: "" }, nextCard: { fixed: "", mine: "", act: "" }, resets: { total: 0, byMode: {}, badges: [] }, device: "", upload: false };
   }
   var S = (function () {
     try {
@@ -104,6 +104,8 @@
     break: ["打断", "8 张卡，挑一张现在就能做的"],
     journal: ["记录", "把“重复”和“可行动”分开存"],
     scale: ["自评", "我常做哪一种“想”"],
+    reset: ["60 秒重启", "把注意力拉回现在"],
+    what: ["反刍是什么", "两个具体例子"],
     talk: ["陪练", "本地预设流程，不联网"],
     more: ["我的", "数据、求助、来源"],
     help: ["求助", "现在就需要人的时候"],
@@ -121,9 +123,13 @@
     flashTimer = setTimeout(function () { f.classList.remove("on"); }, 1900);
   }
 
-  var timers = [];
-  function clearTimers() { timers.forEach(clearInterval); timers = []; }
+  var timers = [], laters = [];
+  function clearTimers() {
+    timers.forEach(clearInterval); timers = [];
+    laters.forEach(clearTimeout); laters = [];
+  }
   function every(ms, fn) { timers.push(setInterval(fn, ms)); }
+  function later(ms, fn) { laters.push(setTimeout(fn, ms)); }
   function fmt(s) { s = Math.ceil(s); return Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" + (s % 60) : s % 60); }
 
   /* 每个视图自己注册一个点击委托，切换路由时先清掉，避免监听堆积 */
@@ -251,6 +257,12 @@
 
     view.innerHTML =
       '<section class="sec"><div class="card pad-lg">' +
+      '<button class="sosbtn" id="sosBtn" type="button"><span class="sosdot" aria-hidden="true"></span>' + E.esc(D.reset.trigger) + "</button>" +
+      '<p class="tiny" style="text-align:center;margin:10px 0 0">点一下，60 秒把注意力拉回现在 · 不用写字，不用出声</p>' +
+      '<p class="tiny" style="text-align:center;margin:4px 0 0"><a href="#/what">第一次来？先看反刍是什么</a></p>' +
+      "</div></section>" +
+
+      '<section class="sec"><div class="card pad-lg">' +
       '<div class="row between"><div><span class="small muted">现在脑子里绕圈的强度</span>' +
       '<div class="big" id="lvNum">' + level + '<span class="small" style="font-weight:400"> / 10</span></div>' +
       '<span class="pill" id="lvPill">' + E.esc(band.label) + "</span></div>" +
@@ -285,6 +297,7 @@
       '<div class="card">' + trendBlock() + "</div></section>";
 
     var lv = $("#lv"), said = $("#said");
+    $("#sosBtn").addEventListener("click", function () { location.hash = "#/reset"; });
     lv.addEventListener("input", function () {
       var b = E.levelBand(+lv.value);
       $("#lvNum").innerHTML = lv.value + '<span class="small" style="font-weight:400"> / 10</span>';
@@ -782,14 +795,25 @@
   ========================================================= */
   function vMore() {
     var cfg = window.RUMI_CONFIG || {};
-    var c = { checks: S.checks.length, breaks: S.breaks.length, journal: S.journal.length, me: S.coach.filter(function (m) { return m.role === "me"; }).length };
+    var c = { checks: S.checks.length, breaks: S.breaks.length, journal: S.journal.length, me: S.coach.filter(function (m) { return m.role === "me"; }).length, resets: (S.resets && S.resets.total) || 0 };
+    var earned = E.resetBadges(S.resets);
+    var earnedIds = earned.map(function (b) { return b.id; });
     view.innerHTML =
       '<section class="sec"><div class="card"><div class="row between"><div><strong style="font-size:16px">这台设备上的数据</strong>' +
-      '<p class="tiny" style="margin-top:4px">打卡 ' + c.checks + " · 打断 " + c.breaks + " · 记录 " + c.journal + " · 陪练发言 " + c.me + "</p></div>" +
+      '<p class="tiny" style="margin-top:4px">打卡 ' + c.checks + " · 打断 " + c.breaks + " · 记录 " + c.journal + " · 陪练发言 " + c.me + " · 重启 " + c.resets + " 次</p></div>" +
       '<span class="pill">' + (c.breaks + c.journal > 0 ? "有内容" : "空") + "</span></div>" +
       '<div class="bar" style="margin-top:12px"><i style="width:' + Math.min((c.breaks + c.checks) / 30 * 100, 100) + '%"></i></div>' +
       '<p class="tiny">30 次动作算一轮完整使用；两周平均强度自己会画在记录页。</p></div></section>' +
+      '<section class="sec"><div class="card"><div class="row between"><strong style="font-size:15.5px">60 秒重启</strong>' +
+      '<span class="pill">★ × ' + c.resets + "</span></div>" +
+      '<p class="tiny" style="margin-top:4px">每完成一次 +1 颗专注星星；同一方式做到 3 次点亮称号。</p>' +
+      '<div class="badges">' + RS.badges.map(function (b) {
+        var on = earnedIds.indexOf(b.id) !== -1;
+        return '<span class="bgd' + (on ? " on" : "") + '" title="' + E.esc(b.note) + '">' + (on ? "★ " : "") + E.esc(b.name) + "</span>";
+      }).join("") + "</div>" +
+      '<a class="btn soft" href="#/reset" style="margin-top:12px">现在按一下暂停键</a></div></section>' +
       '<section class="sec"><div class="list">' +
+      menu("#/what", "？", "反刍是什么", "两个具体例子 + 三个当场判断的问题", "b") +
       menu("#/help", "12356", "求助与热线", "现在就打 · 也教怎么判断该不该找专业帮助", "a") +
       menu("#/parents", "长", "家长 / 老师怎么说", "别陪着一起绕圈（共同反刍）", "b") +
       menu("#/privacy", "隐", "数据与隐私",
@@ -921,13 +945,286 @@
     clickHook = null;
   }
 
+  /* =========================================================
+     反刍是什么（科普页）
+  ========================================================= */
+  function vWhat() {
+    var w = D.rumination;
+    view.innerHTML =
+      '<section class="sec"><div class="card pad-lg"><span class="pill">30 秒读完</span>' +
+      '<h2 style="margin:8px 0 6px;font-size:20px">反刍不是“想太多”</h2>' +
+      '<p class="small">' + E.esc(w.lede) + "</p>" +
+      '<p class="why">' + E.esc(w.why) + "</p></div></section>" +
+      '<section class="sec"><h2>两个具体例子</h2><div class="list">' + w.cases.map(function (c) {
+        return '<div class="card"><h3 style="margin:0 0 6px;font-size:15.5px">' + E.esc(c.t) + "</h3>" +
+          '<p class="small" style="margin:0">' + E.esc(c.body) + "</p>" +
+          '<p class="tiny" style="margin-top:8px">' + E.esc(c.alt) + "</p></div>";
+      }).join("") + "</div></section>" +
+      '<section class="sec"><h2>三个问题，当场判断</h2><div class="card stack">' +
+      w.check.map(function (q, i) { return '<p class="small" style="margin:0">' + (i + 1) + ". " + E.esc(q) + "</p>"; }).join("") +
+      '<p class="tiny" style="margin:0">' + E.esc(w.checkNote) + "</p></div></section>" +
+      '<section class="sec"><h2>' + E.esc(w.next) + '</h2><div class="btns">' +
+      '<a class="btn" href="#/reset">60 秒重启</a><a class="btn ghost" href="#/break">看 8 张卡</a></div></section>' +
+      '<p class="tiny" style="padding:0 2px">这一页只讲“怎么认出来”。它能做什么、不能做什么，在 <a href="#/sources">来源与局限</a>。</p>';
+    clickHook = null;
+  }
+
+  /* =========================================================
+     60 秒重启：开场 → 清空缓存 → 三选一 → 星星与称号
+     全程本地，不联网、不上传；完成的次数只记在这台设备
+  ========================================================= */
+  var RS = D.reset;
+
+  function vReset() {
+    document.body.classList.add("imm-on");
+    view.innerHTML = '<div class="imm" id="imm">' +
+      '<div class="imm-top"><span class="imm-brand">' + E.esc(RS.trigger) + ' · 60 秒</span>' +
+      '<a class="imm-close" href="#/today" aria-label="退出重启">×</a></div>' +
+      '<div class="imm-body" id="immBody"></div><div class="imm-foot" id="immFoot"></div></div>';
+    $("#imm").addEventListener("click", function (ev) {
+      var m = ev.target.closest("[data-mode]");
+      if (m) { immLoading(m.dataset.mode); return; }
+      if (ev.target.closest("[data-again]")) resetOpening();
+    });
+    resetOpening();
+    clickHook = null;
+  }
+
+  function immParts() { return { body: $("#immBody"), foot: $("#immFoot") }; }
+
+  function resetOpening() {
+    var p = immParts(), earned = E.resetBadges(S.resets).length;
+    p.body.innerHTML =
+      '<p class="imm-kicker">' + E.esc(RS.open) + "</p>" +
+      '<h2 class="imm-choose">' + E.esc(RS.choose) + "</h2>" +
+      '<div class="modes">' + RS.modes.map(function (m) {
+        return '<button class="mode" type="button" data-mode="' + m.id + '">' +
+          '<span class="mode-glyph">' + E.esc(m.glyph) + "</span>" +
+          '<span class="mode-main"><strong>' + E.esc(m.name) + "</strong>" +
+          "<span>" + E.esc(m.for) + "</span><i>" + E.esc(m.how) + "</i></span>" +
+          '<span class="chev">›</span></button>';
+      }).join("") + "</div>" +
+      '<p class="imm-note">已点亮 <b>' + earned + "</b>/" + RS.badges.length + " 个称号 · 每完成一次 +1 颗专注星星</p>";
+    p.foot.innerHTML = '<a class="btn ghost" href="#/today">先不用了，回今天</a>';
+  }
+
+  function immLoading(mode) {
+    var p = immParts();
+    p.body.innerHTML = '<div class="imm-loading"><div class="water"><i></i></div><p>' + E.esc(RS.loading) + "</p></div>";
+    p.foot.innerHTML = "";
+    later(2300, function () {
+      if (!$("#immBody")) return;
+      if (mode === "scratch") immScratch();
+      else if (mode === "breath") immBreath();
+      else immLanding();
+    });
+  }
+
+  function immScratch() {
+    var p = immParts(), m = RS.scratch;
+    p.body.innerHTML =
+      '<p class="imm-lead">' + E.esc(RS.modes[0].lead) + "</p>" +
+      '<div class="scratch" id="scr"><div class="sky"><span class="sun"></span><i class="cl c1"></i><i class="cl c2"></i><i class="cl c3"></i></div>' +
+      '<canvas id="sk" aria-label="按住来回擦，擦掉灰色乱码"></canvas></div>' +
+      '<div class="bar" style="margin-top:14px"><i id="sbar"></i></div>' +
+      '<p class="tiny" style="text-align:center" id="spct">擦掉 0%</p>';
+    p.foot.innerHTML = '<a class="imm-escape" href="#/today">先不做了，回今天</a>';
+
+    var cv = $("#sk"), ctx = cv.getContext("2d"), wrap = $("#scr");
+    var cols = 14, rows = 20, grid = [], pct = 0, done = false;
+    var W = wrap.clientWidth, H = wrap.clientHeight;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cv.style.width = W + "px"; cv.style.height = H + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "#23252a"; ctx.fillRect(0, 0, W, H);
+    var chars = "▓▒░█▚▞#%&@*+=/\\|<>";
+    for (var i = 0; i < 280; i++) {
+      var x = Math.random() * W, y = Math.random() * H;
+      var g = 90 + Math.floor(Math.random() * 75);
+      ctx.fillStyle = "rgba(" + g + "," + (g + 3) + "," + (g + 12) + ",.9)";
+      if (Math.random() < .55) ctx.fillRect(x, y, 6 + Math.random() * 24, 4 + Math.random() * 10);
+      else { ctx.font = (10 + Math.floor(Math.random() * 16)) + "px monospace"; ctx.fillText(chars[Math.floor(Math.random() * chars.length)], x, y); }
+    }
+    for (var r = 0; r < rows; r++) { var line = []; for (var c = 0; c < cols; c++) line.push(0); grid.push(line); }
+
+    var on = false, last = null;
+    function at(ev) { var b = cv.getBoundingClientRect(); return { x: ev.clientX - b.left, y: ev.clientY - b.top }; }
+    function rub(pt) {
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.lineWidth = 58; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      if (last) { ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(pt.x, pt.y); ctx.stroke(); }
+      else { ctx.beginPath(); ctx.arc(pt.x, pt.y, 29, 0, Math.PI * 2); ctx.fill(); }
+      last = pt;
+      var gx = Math.floor(pt.x / W * cols), gy = Math.floor(pt.y / H * rows);
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+        if (grid[gy + dy] && grid[gy + dy][gx + dx] !== undefined) grid[gy + dy][gx + dx] = 1;
+      }
+      var hit = 0;
+      for (var r2 = 0; r2 < rows; r2++) for (var c2 = 0; c2 < cols; c2++) hit += grid[r2][c2];
+      pct = Math.round(hit / (cols * rows) * 100);
+      $("#sbar").style.width = Math.min(pct, 100) + "%";
+      $("#spct").textContent = "擦掉 " + pct + "%";
+      if (pct >= 72 && !done) {
+        done = true; last = null;
+        cv.classList.add("clear");
+        $("#spct").textContent = m.done;
+        later(750, function () { immFinish("scratch"); });
+      }
+    }
+    cv.addEventListener("pointerdown", function (ev) {
+      ev.preventDefault(); on = true; last = null;
+      if (cv.setPointerCapture) { try { cv.setPointerCapture(ev.pointerId); } catch (e) { } }
+      rub(at(ev));
+    });
+    cv.addEventListener("pointermove", function (ev) { if (on) rub(at(ev)); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) {
+      cv.addEventListener(t, function () { on = false; last = null; });
+    });
+  }
+
+  function immBreath() {
+    var p = immParts(), b = RS.breath, m = RS.modes[1];
+    p.body.innerHTML =
+      '<p class="imm-lead">' + E.esc(m.lead) + "</p>" +
+      '<div class="sea"><i class="bub b1"></i><i class="bub b2"></i><i class="bub b3"></i><i class="bub b4"></i>' +
+      '<button class="bigbub" id="bub" type="button"><span id="bubTxt">按住</span></button></div>' +
+      '<p class="imm-kicker" id="bphase"></p>';
+    p.foot.innerHTML = '<a class="imm-escape" href="#/today">先不做了，回今天</a>';
+
+    var bub = $("#bub"), txt = $("#bubTxt"), phase = $("#bphase");
+    // 按墙钟算按压时长：后台标签页会把 setInterval 降到 1s，逐次累加 0.1 会算慢
+    var t0 = 0, held = 0, down = false, busy = false, cycles = 0, ticking = false;
+    function say(html) { phase.innerHTML = html; }
+    function idleLine() {
+      say("按住 " + b.inhale + " 秒吸气，松开 " + b.exhale + " 秒呼气 · 已做 <b>" + cycles + "</b>/" + b.cycles + " 轮");
+    }
+    idleLine();
+
+    bub.addEventListener("pointerdown", function (ev) {
+      ev.preventDefault();
+      if (busy || down) return;
+      down = true; held = 0; t0 = Date.now();
+      bub.style.transitionDuration = (b.inhale - .2) + "s";
+      bub.style.transform = "scale(1.5)";
+      txt.textContent = "吸气";
+      if (ticking) return;
+      ticking = true;
+      every(100, function () {
+        if (!down) return;
+        held = (Date.now() - t0) / 1000;
+        txt.textContent = "吸气 " + Math.max(1, Math.ceil(b.inhale - held));
+        if (held > b.maxHold) {
+          down = false; busy = true;
+          bub.style.transitionDuration = "0s";
+          bub.style.transform = "";
+          bub.classList.add("pop");
+          toast(b.tooLong);
+          say("没关系，重新来：按住吸气，松开呼气。");
+          later(750, function () {
+            bub.classList.remove("pop"); busy = false; txt.textContent = "按住"; idleLine();
+          });
+        }
+      });
+    });
+
+    function release() {
+      if (!down) return;
+      down = false;
+      held = (Date.now() - t0) / 1000;
+      if (held < .8) {
+        bub.style.transitionDuration = ".4s";
+        bub.style.transform = "";
+        txt.textContent = "按住";
+        toast(b.short);
+        return;
+      }
+      busy = true;
+      bub.style.transitionDuration = (b.exhale - .2) + "s";
+      bub.style.transform = "scale(.72)";
+      txt.textContent = "呼气";
+      cycles++;
+      say("呼气 " + b.exhale + " 秒… · 已做 <b>" + cycles + "</b>/" + b.cycles + " 轮");
+      later(6200, function () {
+        bub.style.transitionDuration = ".3s";
+        bub.style.transform = "";
+        busy = false;
+        if (cycles >= b.cycles) { immFinish("breath"); return; }
+        txt.textContent = "按住";
+        say("很好。下一轮：按住 " + b.inhale + " 秒吸气，松开 " + b.exhale + " 秒呼气 · 已做 <b>" + cycles + "</b>/" + b.cycles + " 轮");
+      });
+    }
+    bub.addEventListener("pointerup", release);
+    bub.addEventListener("pointercancel", release);
+    bub.addEventListener("pointerleave", release);
+  }
+
+  function immLanding() {
+    var p = immParts(), steps = RS.steps, i = 0, secs = RS.stepSeconds;
+    p.foot.innerHTML = '<a class="imm-escape" href="#/today">先不做了，回今天</a>';
+    function draw() {
+      var s = steps[i];
+      p.body.innerHTML =
+        '<div class="dash"><span>感官降落</span><b>' + (i + 1) + " / " + steps.length + "</b></div>" +
+        '<div class="dash-seg">' + steps.map(function (x, k) {
+          return "<i" + (k < i ? ' class="on"' : k === i ? ' class="now"' : "") + "></i>";
+        }).join("") + "</div>" +
+        '<div class="land-card"><div class="land-n">' + s.n + '</div><div class="land-sense">' + E.esc(s.sense) + "</div>" +
+        '<h2>' + E.esc(s.ask) + '</h2><p class="imm-kicker">' + E.esc(s.hint) + "</p></div>" +
+        '<div class="bar"><i id="lbar" style="width:100%"></i></div>' +
+        '<p class="tiny" id="ltip" style="text-align:center">慢慢来，找到了再点</p>' +
+        '<button class="btn" id="lnext" type="button">' + E.esc(s.btn) + "</button>";
+      var left = secs;
+      $("#lnext").addEventListener("click", next);
+      every(1000, function () {
+        left = Math.max(0, left - 1);
+        var bar = $("#lbar");
+        if (!bar) return;
+        bar.style.width = (left / secs * 100) + "%";
+        if (left === 0) $("#ltip").textContent = "时间到也没关系——什么时候找到，什么时候点";
+      });
+    }
+    function next() {
+      i++;
+      if (i >= steps.length) { immFinish("landing"); return; }
+      clearTimers();
+      draw();
+    }
+    draw();
+  }
+
+  function immFinish(mode) {
+    var r = S.resets;
+    r.total = (r.total || 0) + 1;
+    r.byMode = r.byMode || {};
+    r.byMode[mode] = (r.byMode[mode] || 0) + 1;
+    r.badges = r.badges || [];
+    var now = E.resetBadges(r);
+    var fresh = now.filter(function (b) { return r.badges.indexOf(b.id) === -1; });
+    fresh.forEach(function (b) { r.badges.push(b.id); });
+    save();
+
+    var p = immParts();
+    p.body.innerHTML =
+      '<div class="finish"><div class="flashlight"></div><div class="starfall">★</div>' +
+      '<h2 class="finish-title">' + E.esc(RS.end.title) + "</h2>" +
+      '<p class="finish-star">' + E.esc(RS.end.star) + "</p>" +
+      (fresh.length ? '<p class="finish-badge">新称号 · ' + fresh.map(function (b) { return E.esc(b.name); }).join("、") + "</p>" : "") +
+      '<blockquote class="finish-speech">' + E.esc(RS.end.speech) + "</blockquote>" +
+      '<p class="tiny">已收集 <b>' + r.total + "</b> 颗专注星星 · 称号在「我的」里看</p>" +
+      '<p class="tiny">' + E.esc(RS.end.local) + "</p></div>";
+    p.foot.innerHTML = '<a class="btn" href="#/today">' + E.esc(RS.end.exit) + "</a>" +
+      '<button class="btn ghost" type="button" data-again="1">' + E.esc(RS.end.again) + "</button>";
+  }
+
   /* ---------------- 路由 ---------------- */
-  var ROUTES = { today: vToday, break: vBreak, journal: vJournal, scale: vScale, talk: vTalk, more: vMore, help: vHelp, parents: vParents, sources: vSources, privacy: vPrivacy };
+  var ROUTES = { today: vToday, break: vBreak, journal: vJournal, scale: vScale, talk: vTalk, more: vMore, help: vHelp, parents: vParents, sources: vSources, privacy: vPrivacy, reset: vReset, what: vWhat };
   var TABS = { today: 1, break: 1, journal: 1, scale: 1, more: 1 };
 
   function render() {
     var seg = (location.hash || "#/today").replace(/^#\//, "").split("/");
     clearTimers();
+    document.body.classList.remove("imm-on");
     if (seg[0] === "card" && seg[1]) {
       vCard(seg[1]);
       var c = D.cards.filter(function (x) { return x.id === seg[1]; })[0];

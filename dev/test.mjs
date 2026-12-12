@@ -181,5 +181,27 @@ console.log("翻页读取（注入的客户端单次最多回 500 行）");
   ok("设备数 6 → 出明细", j.devices === 6 && !j.insufficient && j.per_day.length === 1);
 }
 
+console.log("60 秒重启（内容与称号是纯函数，不需要浏览器）");
+{
+  globalThis.window = globalThis;
+  await import("../assets/js/data.js");
+  await import("../assets/js/engine.js");
+  const D = globalThis.RUMI_DATA, E = globalThis.RUMI_ENGINE;
+
+  const ids = D.reset.modes.map(m => m.id);
+  ok("三个模块 id 齐全且不重复", ids.length === 3 && new Set(ids).size === 3 && ["scratch", "breath", "landing"].every(x => ids.includes(x)), ids.join(","));
+  ok("感官降落是 5→1 五步", D.reset.steps.map(s => s.n).join("") === "54321");
+  const budget = D.reset.stepSeconds * D.reset.steps.length + 2.3;
+  ok("最慢一路（只等不倒计时）≈ " + Math.round(budget) + " 秒 ≤ 90 秒", budget <= 90);
+
+  const b = (r) => E.resetBadges(r).map(x => x.id).join(",");
+  ok("0 次 → 无称号", b({ total: 0 }) === "");
+  ok("第 1 次只剩初阶一个", b({ total: 1, byMode: {} }) === "first");
+  ok("呼吸 3 次 → 深海呼吸大师", b({ total: 3, byMode: { breath: 3, landing: 2 } }) === "first,breath3");
+  ok("擦除/降落各自 3 次 → 两个都对得上", b({ total: 9, byMode: { scratch: 3, landing: 3 } }) === "first,scratch3,landing3");
+  const all = E.resetBadges({ total: 3, byMode: { breath: 3, scratch: 3, landing: 3 } });
+  ok("称号带 name/note 可直接渲染", all.length === 4 && all.every(x => x.name && x.note));
+}
+
 console.log(`\n${pass} 通过 · ${fail} 失败`);
 if (fail) Deno.exit(1);
