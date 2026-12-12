@@ -55,3 +55,7 @@
 
 .aempty{color:var(--muted);font-size:var(--fs-sm);text-align:center;padding:calc(18px * var(--site-space)) 0}
 @media (prefers-reduced-motion: reduce){.along,.arange button,.abar .fill{transition:none}}
+
+/* 汇总页没有海面照片，用一道极淡的暮色渐变兜底 */
+body{background:linear-gradient(180deg,#D9C2B4 0%,#C4B2A6 46%,#B9A79E 100%);min-height:100dvh}
+@media (prefers-color-scheme: dark){body{background:linear-gradient(180deg,#221C18,#141110 60%)}}

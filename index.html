@@ -5,31 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>反刍打断 · 青少年越想越累的自我调节工具</title>
 <meta name="description" content="帮 12–18 岁识别并打断反刍思维：温度计、打断卡片、日志分流、RRS 自评、本地陪练。数据默认只存在你自己的手机里。">
-<meta name="theme-color" content="#DCEFF1">
+<meta name="theme-color" content="#C9AEA3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="反刍打断">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/icon/app-icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon/app-icon-512.png">
-<link rel="stylesheet" href="assets/css/app.css?v=2">
+<link rel="preload" as="image" href="assets/img/ocean-dusk.jpg">
+<link rel="stylesheet" href="assets/css/app.css?v=3">
 </head>
 <body>
 <div class="ocean" aria-hidden="true">
-  <div class="skyglow"></div>
-  <div class="mist mist-a"></div>
-  <div class="mist mist-b"></div>
-  <div class="sparks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="waves">
-    <svg class="wave w3" viewBox="0 0 2400 220" preserveAspectRatio="none" aria-hidden="true"><path d="M0,96 C100,64 200,128 300,96 C400,64 500,128 600,96 C700,64 800,128 900,96 C1000,64 1100,128 1200,96 C1300,64 1400,128 1500,96 C1600,64 1700,128 1800,96 C1900,64 2000,128 2100,96 C2200,64 2300,128 2400,96 L2400,220 L0,220 Z"/></svg>
-    <svg class="wave w2" viewBox="0 0 2400 220" preserveAspectRatio="none" aria-hidden="true"><path d="M0,110 C100,50 200,150 300,110 C400,50 500,150 600,110 C700,50 800,150 900,110 C1000,50 1100,150 1200,110 C1300,50 1400,150 1500,110 C1600,50 1700,150 1800,110 C1900,50 2000,150 2100,110 C2200,50 2300,150 2400,110 L2400,220 L0,220 Z"/></svg>
-    <svg class="wave w1" viewBox="0 0 2400 220" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id="seaG" x1="0" y1="0" x2="0" y2="220" gradientUnits="userSpaceOnUse">
-        <stop offset="0" class="stop-1"/><stop offset=".55" class="stop-2"/><stop offset="1" class="stop-3"/>
-      </linearGradient></defs>
-      <path fill="url(#seaG)" d="M0,120 C100,80 200,160 300,120 C400,80 500,160 600,120 C700,80 800,160 900,120 C1000,80 1100,160 1200,120 C1300,80 1400,160 1500,120 C1600,80 1700,160 1800,120 C1900,80 2000,160 2100,120 C2200,80 2300,160 2400,120 L2400,220 L0,220 Z"/>
-    </svg>
-  </div>
+  <img class="sea-photo" src="assets/img/ocean-dusk.jpg" alt="" decoding="async">
+  <div class="veil"></div>
+  <div class="sheen"></div>
+  <div class="sparks"><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </div>
 <div class="phone">
   <header class="topbar">

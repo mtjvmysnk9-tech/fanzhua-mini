@@ -6,8 +6,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#DCEFF1",
-  "theme_color": "#DCEFF1",
+  "background_color": "#C9AEA3",
+  "theme_color": "#C9AEA3",
   "lang": "zh-CN",
   "icons": [
     { "src": "assets/icon/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },

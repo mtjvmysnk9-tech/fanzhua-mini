@@ -1037,12 +1037,12 @@
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     cv.style.width = W + "px"; cv.style.height = H + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#23252a"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#2A2420"; ctx.fillRect(0, 0, W, H);
     var chars = "▓▒░█▚▞#%&@*+=/\\|<>";
     for (var i = 0; i < 280; i++) {
       var x = Math.random() * W, y = Math.random() * H;
       var g = 90 + Math.floor(Math.random() * 75);
-      ctx.fillStyle = "rgba(" + g + "," + (g + 3) + "," + (g + 12) + ",.9)";
+      ctx.fillStyle = "rgba(" + (g + 8) + "," + (g + 4) + "," + (g - 4) + ",.9)";
       if (Math.random() < .55) ctx.fillRect(x, y, 6 + Math.random() * 24, 4 + Math.random() * 10);
       else { ctx.font = (10 + Math.floor(Math.random() * 16)) + "px monospace"; ctx.fillText(chars[Math.floor(Math.random() * chars.length)], x, y); }
     }
