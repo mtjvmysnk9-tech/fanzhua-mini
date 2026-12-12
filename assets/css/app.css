@@ -4,19 +4,34 @@
    业务样式一律通过这两层取色取尺，所以改根变量能改到全站。
    ============================================================ */
 :root{
-  --site-bg:#F6F2EC; --site-fg:#22252A; --site-surface:#FFFFFF;
-  --site-muted:#6E7581; --site-border:#E7E1D8;
-  --site-accent:#3B6B5E; --site-on-accent:#FFFFFF;
+  /* 潮汐式海面：天空与海由 .ocean 固定层绘制，变量给玻璃与文字定色 */
+  --site-bg:#DCEFF1; --site-fg:#143038; --site-surface:#FFFFFF;
+  --site-muted:#3A5761; --site-border:rgba(19,66,76,.16);
+  --site-accent:#17606E; --site-on-accent:#FFFFFF;
   --site-font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
   --site-radius:18px; --site-space:1; --site-type:1; --site-motion:1;
 
   --bg:var(--site-bg); --card:var(--site-surface); --ink:var(--site-fg);
   --muted:var(--site-muted); --line:var(--site-border); --primary:var(--site-accent);
-  --primary-soft:#E3EFEA;
-  --accent:#C6613F; --accent-soft:#FBE7E0;
-  --warn:#B0453C; --warn-soft:#FBE4E1; --blue:#3A5F86; --blue-soft:#E5EDF5;
+  --primary-soft:rgba(23,96,110,.14);
+  --accent:#BC734E; --accent-soft:rgba(188,115,78,.16);
+  --warn:#AD453C; --warn-soft:rgba(173,69,60,.14); --blue:#3A5F86; --blue-soft:rgba(58,95,134,.14);
   --radius:var(--site-radius);
-  --shadow:0 1px 2px rgba(30,30,30,.05),0 8px 24px -14px rgba(30,30,30,.18);
+  --shadow:0 1px 2px rgba(10,46,55,.05),0 8px 24px -14px rgba(10,46,55,.25);
+
+  /* 玻璃层（潮汐式半透明；0.70 是让压力在深色海面上的对比度仍达标的下限） */
+  --glass:rgba(255,255,255,.70);
+  --glass-strong:rgba(255,255,255,.86);
+  --glass-border:rgba(255,255,255,.62);
+  --glass-shadow:0 2px 6px rgba(10,46,55,.05),0 18px 44px -26px rgba(10,46,55,.38);
+  --glass-blur:14px;
+
+  /* 海面与自然元素 */
+  --sky-1:#EBF8F8; --sky-2:#D8EFF2; --sky-3:#B9DFE4; --sky-4:#9FD1D8;
+  --sea-1:#7FB9C3; --sea-2:#4C93A2; --sea-3:#28626F;
+  --foam-1:.30; --foam-2:.16;
+  --sun-glow:rgba(255,243,212,.80); --spark:rgba(255,255,255,.92);
+  --mist:rgba(255,255,255,.55);
 
   --sp-card:calc(16px * var(--site-space));
   --sp-card-lg:calc(18px * var(--site-space));
@@ -34,21 +49,34 @@
 }
 @media (prefers-color-scheme: dark){
   :root{
-    --site-bg:#16181B; --site-fg:#E6E3DD; --site-surface:#1F2328;
-    --site-muted:#9AA1AB; --site-border:#2C3138; --site-accent:#79AE9C; --site-on-accent:#16181B;
-    --primary-soft:#21332D;
-    --accent:#DE8B6C; --accent-soft:#3A2620;
-    --warn:#E08378; --warn-soft:#3A221F; --blue:#8AB4DB; --blue-soft:#202B36;
+    --site-bg:#081C24; --site-fg:#E6F1F2; --site-surface:#132A33;
+    --site-muted:#9AB4BA; --site-border:rgba(255,255,255,.13);
+    --site-accent:#83C7D0; --site-on-accent:#062229;
+    --primary-soft:rgba(131,199,208,.16);
+    --accent:#E3A07E; --accent-soft:rgba(227,160,126,.16);
+    --warn:#E58A80; --warn-soft:rgba(229,138,128,.14); --blue:#96BEE0; --blue-soft:rgba(150,190,224,.14);
     --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 26px -16px rgba(0,0,0,.7);
+
+    --glass:rgba(16,38,46,.55);
+    --glass-strong:rgba(18,42,50,.74);
+    --glass-border:rgba(255,255,255,.14);
+    --glass-shadow:0 2px 8px rgba(0,0,0,.25),0 20px 46px -26px rgba(0,0,0,.6);
+
+    --sky-1:#0B2731; --sky-2:#0A222B; --sky-3:#081C25; --sky-4:#071820;
+    --sea-1:#16414D; --sea-2:#0D2E37; --sea-3:#071F28;
+    --foam-1:.10; --foam-2:.07;
+    --sun-glow:rgba(210,238,242,.30); --spark:rgba(220,245,248,.85);
+    --mist:rgba(180,220,228,.16);
   }
 }
-/* 支持 color-mix 的浏览器让主色的浅底跟着根变量走 */
+/* 支持 color-mix 的浏览器让主色浅底跟着根变量走（玻璃上要透，混透明而不是混底色） */
 @supports (color: color-mix(in srgb,red 50%,blue)){
-  :root{--primary-soft:color-mix(in srgb,var(--site-accent) 12%,var(--site-bg))}
-  @media (prefers-color-scheme: dark){:root{--primary-soft:color-mix(in srgb,var(--site-accent) 22%,var(--site-bg))}}
+  :root{--primary-soft:color-mix(in srgb,var(--site-accent) 14%,transparent)}
+  @media (prefers-color-scheme: dark){:root{--primary-soft:color-mix(in srgb,var(--site-accent) 20%,transparent)}}
 }
 @media (prefers-reduced-motion: reduce){
   .tap,.bar > i,.flash,.sheet-body{transition:none;animation:none}
+  .wave,.mist,.skyglow,.sparks i{animation:none !important}
 }
 
 *{box-sizing:border-box}
@@ -63,7 +91,62 @@ body{
 }
 button,a{font:inherit;color:inherit}
 a{color:var(--primary);text-decoration:none}
-.phone{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+.phone{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;position:relative;z-index:1}
+
+/* ============================================================
+   海面背景（潮汐式）：天空渐变 + 光晕 + 雾带 + 上浮光点 + 三层浪
+   全部 CSS/SVG 生成，零图片、零请求；只在 index.html 里挂一次
+   ============================================================ */
+.ocean{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.ocean::before{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,var(--sky-1) 0%,var(--sky-2) 44%,var(--sky-3) 74%,var(--sky-4) 100%);
+}
+.skyglow{
+  position:absolute;left:50%;top:40%;width:360px;height:360px;margin-left:-180px;border-radius:50%;
+  background:radial-gradient(circle,var(--sun-glow),transparent 66%);
+  animation:skyglow 16s ease-in-out infinite alternate;
+}
+@keyframes skyglow{from{opacity:.5;transform:scale(.95)}to{opacity:.85;transform:scale(1.06)}}
+.mist{
+  position:absolute;left:-35%;width:170%;height:130px;border-radius:50%;
+  background:radial-gradient(closest-side,var(--mist),transparent 72%);
+  filter:blur(26px);animation:mist 84s ease-in-out infinite alternate;
+}
+.mist-a{top:34%;margin-left:-4%}
+.mist-b{top:50%;animation-delay:-42s;animation-duration:104s;opacity:.75}
+@keyframes mist{from{transform:translateX(-4%)}to{transform:translateX(5%)}}
+.waves{position:absolute;left:0;right:0;bottom:0;height:46dvh;min-height:300px;overflow:hidden}
+.wave{position:absolute;bottom:0;left:0;width:200%;height:100%;will-change:transform}
+.wave.w3{animation:drift 46s linear infinite;fill:#FFFFFF;fill-opacity:var(--foam-1);height:104%}
+.wave.w2{animation:drift 32s linear infinite;fill:#FFFFFF;fill-opacity:var(--foam-2);height:88%}
+.wave.w1{animation:drift 24s linear infinite;height:70%}
+.wave .stop-1{stop-color:var(--sea-1)}
+.wave .stop-2{stop-color:var(--sea-2)}
+.wave .stop-3{stop-color:var(--sea-3)}
+@keyframes drift{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.sparks{position:absolute;left:0;right:0;bottom:18dvh;height:52dvh}
+.sparks i{
+  position:absolute;bottom:0;width:4px;height:4px;border-radius:50%;
+  background:var(--spark);box-shadow:0 0 8px var(--spark);
+  opacity:0;animation:rise 26s linear infinite;
+}
+.sparks i:nth-child(1){left:6%;animation-duration:24s;animation-delay:-2s}
+.sparks i:nth-child(2){left:14%;width:3px;height:3px;animation-duration:31s;animation-delay:-14s}
+.sparks i:nth-child(3){left:23%;width:5px;height:5px;animation-duration:22s;animation-delay:-8s}
+.sparks i:nth-child(4){left:32%;animation-duration:34s;animation-delay:-25s}
+.sparks i:nth-child(5){left:41%;width:3px;height:3px;animation-duration:27s;animation-delay:-5s}
+.sparks i:nth-child(6){left:52%;width:5px;height:5px;animation-duration:23s;animation-delay:-18s}
+.sparks i:nth-child(7){left:61%;animation-duration:30s;animation-delay:-11s}
+.sparks i:nth-child(8){left:71%;width:3px;height:3px;animation-duration:36s;animation-delay:-29s}
+.sparks i:nth-child(9){left:82%;width:5px;height:5px;animation-duration:21s;animation-delay:-6s}
+.sparks i:nth-child(10){left:91%;animation-duration:28s;animation-delay:-20s}
+@keyframes rise{
+  0%{transform:translateY(0) scale(.6);opacity:0}
+  12%{opacity:.85}
+  80%{opacity:.45}
+  100%{transform:translateY(-46dvh) scale(1.05);opacity:0}
+}
 
 /* ---------- 顶栏 ---------- */
 .topbar{
@@ -371,3 +454,45 @@ body.imm-on{overflow:hidden}
   .water i{opacity:1;filter:none}
   .flashlight{opacity:.55}
 }
+
+/* ============================================================
+   潮汐皮肤：所有卡片/栏/输入都换成半透明玻璃
+   放在文件末尾，按顺序覆盖上面的不透明背景
+   ============================================================ */
+.card{
+  background:var(--glass);border-color:var(--glass-border);box-shadow:var(--glass-shadow);
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(1.2);
+  backdrop-filter:blur(var(--glass-blur)) saturate(1.2)
+}
+.topbar{
+  background:var(--glass);border-bottom-color:var(--glass-border);
+  -webkit-backdrop-filter:blur(18px) saturate(1.25);backdrop-filter:blur(18px) saturate(1.25)
+}
+.topbar .back{background:var(--glass-strong);border-color:var(--glass-border)}
+.tabbar{
+  background:var(--glass-strong);border-top-color:var(--glass-border);
+  -webkit-backdrop-filter:blur(18px) saturate(1.25);backdrop-filter:blur(18px) saturate(1.25)
+}
+.sheet-body{
+  background:var(--glass-strong);
+  -webkit-backdrop-filter:blur(24px) saturate(1.25);backdrop-filter:blur(24px) saturate(1.25)
+}
+.sheet-mask{background:rgba(6,26,33,.42)}
+.chip{background:var(--glass);border-color:var(--glass-border)}
+textarea,input[type=text],input[type=number],input[type=time],select{background:var(--glass-strong);border-color:var(--glass-border)}
+.btn.ghost{background:var(--glass);border-color:var(--glass-border)}
+.btn{box-shadow:0 10px 22px -14px rgba(6,40,48,.55)}
+.btn.ghost,.btn.soft{box-shadow:none}
+.pill.gray{background:var(--glass)}
+.stat{background:var(--glass);border-color:var(--glass-border);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.msg.them{background:var(--glass);border-color:var(--glass-border)}
+blockquote{background:var(--glass)}
+.empty{background:var(--glass);border-color:var(--glass-border)}
+.hotline{background:var(--glass-strong)}
+.orb{background:radial-gradient(circle at 50% 40%,var(--primary-soft),var(--glass))}
+.compose{background:transparent}
+.x{background:var(--glass-strong);border-color:var(--glass-border)}
+.slider::-webkit-slider-thumb{border-color:var(--glass-strong)}
+.slider::-moz-range-thumb{border-color:var(--glass-strong)}
+/* 全屏重启也跟着海面走：夜海渐变，而不是原来偏暖的深绿 */
+.imm{background:radial-gradient(circle at 50% 30%,#0E3A46,#05161C 78%)}
