@@ -28,8 +28,46 @@ const DAY_MIN_OFFSET = -45;
 const DAY_MAX_OFFSET = 1;
 const RETENTION_TZ_SLACK = 2;
 
-export function application({ db, BackendError }) {
+// ---------- AI 陪练（/api/chat） ----------
+// 前端只传模型代号，服务端映射到固定的上游地址；密钥只从环境变量读，不进代码也不回传。
+const CHAT_MODELS = {
+  deepseek: { label: "DeepSeek", keyEnv: "DEEPSEEK_API_KEY", url: "https://api.deepseek.com/chat/completions", model: "deepseek-chat" },
+  doubao: { label: "豆包", keyEnv: "ARK_API_KEY", url: "https://ark.cn-beijing.volces.com/api/v3/chat/completions", model: "doubao-1-5-pro-32k-250115", modelEnv: "ARK_MODEL" }
+};
+const CHAT_CRISIS = ["自杀", "想死", "不想活", "活着没意思", "死了算了", "解脱", "割腕", "割手", "自伤", "吞药", "跳下去", "从楼上", "结束自己"];
+const CHAT_HELP = "这句我先接住。现在需要你旁边有个真人陪你，先拨 12356，或者把刚才这句话发给一个成年人看。";
+const CHAT_FALLBACK = "这句我先不展开。回到你刚才那件事：现在最让你停不下来的那一句是什么？";
+const CHAT_SYSTEM = [
+  "你是给 12–18 岁中国学生使用的“反刍打断”练习陪练，不是医生、不是治疗师、不是朋友。",
+  "1. 不做任何诊断，不提诊断名词，不说“你这是病”。",
+  "2. 不建议停药或任何药物剂量，涉及用药一律指向开药的医生。",
+  "3. 不承诺保密，不要求对方别告诉家长老师；始终推动他找一个现实中的成年人。",
+  "4. 每次回复不超过 60 个汉字，最多一个问题，语气平实，不用感叹号，不用昵称。",
+  "5. 先接住对方这一句，再只推进一步：把事件说清 → 分清重复与新信息 → 换一个看自己的位置 → 落到今天能做的 5 分钟小动作 → 一个停止信号。对方还没说清事件时不要跳到建议。",
+  "6. 不编造研究、数据、热线号码；不确定就不说。",
+  "7. 对方提到伤害自己或不想活时，停下练习，让他现在找身边一个真人，并拨打 12356。"
+].join("\n");
+const CHAT_MAX_TURNS = 12;
+const CHAT_MAX_CHARS = 600;
+const CHAT_BODY_LIMIT = 64 * 1024;
+const CHAT_TIMEOUT_MS = 15000;
+const CHAT_MAX_TOKENS = 200;
+
+// 输出侧兜底：空回复、越界词（诊断/用药类）都换成固定句，长度封顶。
+function safeReply(raw) {
+  const t = String(raw == null ? "" : raw).replace(/\s+/g, " ").trim();
+  if (!t) return CHAT_FALLBACK;
+  if (/(诊断|确诊|抑郁症|焦虑症|治愈|疗程|处方|停药|减药|加量|换药)/.test(t)) return CHAT_FALLBACK;
+  return t.length > 120 ? t.slice(0, 120) : t;
+}
+
+export function application({ db, BackendError, env, fetchImpl }) {
   const fail = (code, status) => { throw new BackendError(code, status); };
+  const readEnv = env || (name => {
+    try { return typeof Deno !== "undefined" ? Deno.env.get(name) : undefined; }
+    catch { return undefined; }
+  });
+  const callFetch = fetchImpl || ((...args) => fetch(...args));
   const settle = async promise => {
     try { return await promise; }
     // 注入的客户端大多把失败包成 { error }，少数直接抛；两种都当成同一种结果处理。
@@ -214,6 +252,68 @@ export function application({ db, BackendError }) {
         } catch { /* 清理失败不影响本次写入 */ }
       }
       return Response.json({ ok: true, received: clean.length, accepted, stored }, { status: 201 });
+    }
+
+    // AI 陪练：GET 看哪些模型配了密钥（只回布尔），POST 转发一轮对话。
+    // 聊天内容不落库、不写日志；危机词在这里先拦住，不进模型。
+    if (path === "/api/chat") {
+      if (request.method === "GET") {
+        const models = {};
+        for (const id of Object.keys(CHAT_MODELS)) models[id] = !!readEnv(CHAT_MODELS[id].keyEnv);
+        return Response.json({ ok: true, models }, { headers: { "cache-control": "no-store" } });
+      }
+      if (request.method !== "POST") fail("method_not_allowed", 405);
+
+      const body = await jsonBody(request, CHAT_BODY_LIMIT);
+      const provider = typeof body.model === "string" && Object.hasOwn(CHAT_MODELS, body.model) ? CHAT_MODELS[body.model] : null;
+      if (!provider) fail("invalid_input", 400);
+      if (!Array.isArray(body.messages)) fail("invalid_input", 400);
+
+      const msgs = [];
+      for (const m of body.messages.slice(-CHAT_MAX_TURNS * 2)) {
+        if (!m || typeof m !== "object" || (m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string") continue;
+        const content = m.content.trim().slice(0, CHAT_MAX_CHARS);
+        if (content) msgs.push({ role: m.role, content });
+      }
+      // 只取到最后一个用户发言为止，再从头去掉落单的 assistant，保证以 user 开头和结尾。
+      let lastUser = -1;
+      for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].role === "user") { lastUser = i; break; }
+      if (lastUser < 0) fail("invalid_input", 400);
+      let turns = msgs.slice(0, lastUser + 1).slice(-CHAT_MAX_TURNS);
+      while (turns.length && turns[0].role !== "user") turns = turns.slice(1);
+      const lastText = turns[turns.length - 1].content;
+
+      if (CHAT_CRISIS.some(w => lastText.includes(w))) {
+        return Response.json(
+          { ok: true, reply: CHAT_HELP, model: "safety", safety: { level: "high", action: "route_help" } },
+          { headers: { "cache-control": "no-store" } }
+        );
+      }
+
+      const key = readEnv(provider.keyEnv);
+      if (!key) fail("service_not_configured", 503);
+      const model = (provider.modelEnv && readEnv(provider.modelEnv)) || provider.model;
+
+      let upstream;
+      try {
+        upstream = await callFetch(provider.url, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: "Bearer " + key },
+          body: JSON.stringify({
+            model, stream: false, temperature: 0.6, max_tokens: CHAT_MAX_TOKENS,
+            messages: [{ role: "system", content: CHAT_SYSTEM }, ...turns]
+          }),
+          signal: AbortSignal.timeout(CHAT_TIMEOUT_MS)
+        });
+      } catch { fail("model_unavailable", 502); }
+      if (!upstream.ok) fail("model_unavailable", 502);
+      let data;
+      try { data = await upstream.json(); } catch { fail("model_unavailable", 502); }
+      const reply = safeReply(data?.choices?.[0]?.message?.content);
+      return Response.json(
+        { ok: true, reply, model: provider.label, safety: { level: "low", action: "continue" } },
+        { headers: { "cache-control": "no-store" } }
+      );
     }
 
     if (request.method !== "GET" && request.method !== "POST") fail("method_not_allowed", 405);

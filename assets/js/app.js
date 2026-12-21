@@ -5,7 +5,7 @@
   /* ---------------- 存储 ---------------- */
   var K = D.storageKey;
   function blank() {
-    return { checks: [], breaks: [], journal: [], actions: [], writing: [], scale: null, coach: [], coachState: { node: "s1", done: false }, worry: { time: "19:30", list: "" }, nextCard: { fixed: "", mine: "", act: "" }, resets: { total: 0, byMode: {}, badges: [] }, device: "", upload: false };
+    return { checks: [], breaks: [], journal: [], actions: [], writing: [], scale: null, coach: [], coachState: { node: "s1", done: false }, chat: [], chatModel: "", worry: { time: "19:30", list: "" }, nextCard: { fixed: "", mine: "", act: "" }, resets: { total: 0, byMode: {}, badges: [] }, device: "", upload: false };
   }
   var S = (function () {
     try {
@@ -100,18 +100,18 @@
   var view = $("#view"), pageTitle = $("#pageTitle"), pageSub = $("#pageSub"), backBtn = $("#back");
 
   var TITLES = {
-    today: ["今天", "先量一下，再决定要不要接着想"],
-    break: ["打断", "8 张卡，挑一张现在就能做的"],
-    journal: ["记录", "把“重复”和“可行动”分开存"],
-    scale: ["自评", "我常做哪一种“想”"],
-    reset: ["60 秒重启", "把注意力拉回现在"],
-    what: ["反刍是什么", "两个具体例子"],
-    talk: ["陪练", "本地预设流程，不联网"],
-    more: ["我的", "数据、求助、来源"],
-    help: ["求助", "现在就需要人的时候"],
+    today: ["今天", "此刻能做什么：量一量，然后选一个动作"],
+    break: ["打断", "停不下来时，挑一张现在就能做的卡"],
+    journal: ["写下来分流", "看看这句是在绕圈，还是能变成一个动作"],
+    scale: ["自评", "10 道题，看清自己常做哪一种“想”"],
+    reset: ["60 秒重启", "不用写字、不用出声，把注意力拉回现在"],
+    what: ["反刍是什么", "30 秒读完，两个具体例子"],
+    talk: ["陪练", "和 AI 说说，或只用本地流程"],
+    more: ["我的", "记录、数据、求助与来源"],
+    help: ["求助", "现在就需要一个真人的时候"],
     parents: ["家长 / 老师", "孩子绕圈时你能做的"],
     sources: ["来源与局限", "哪些话有出处，哪些没有"],
-    privacy: ["数据与隐私", "一切都在这台设备上"]
+    privacy: ["数据与隐私", "默认都在这台设备上"]
   };
 
   var flashTimer = null;
@@ -275,12 +275,8 @@
       '<span class="tile-t">我脑子好乱</span><span class="tile-s">60 秒重启 · 不用写字，不用出声</span></a>' +
       '<button class="tile" type="button" data-scroll="#lvCard"><span class="tile-i" aria-hidden="true">◎</span>' +
       '<span class="tile-t">量一下强度</span><span class="tile-s">0–10，先看清再决定</span></button>' +
-      '<a class="tile" href="#/break"><span class="tile-i" aria-hidden="true">◱</span>' +
-      '<span class="tile-t">拿一张打断卡</span><span class="tile-s">1–3 分钟就能做完</span></a>' +
-      '<a class="tile" href="#/journal"><span class="tile-i" aria-hidden="true">✎</span>' +
-      '<span class="tile-t">写下来分流</span><span class="tile-s">看看是在绕，还是能行动</span></a>' +
-      '<a class="tile" href="#/scale"><span class="tile-i" aria-hidden="true">▤</span>' +
-      '<span class="tile-t">自评一次</span><span class="tile-s">10 个问题，约 2 分钟</span></a>' +
+      '<a class="tile" href="#/talk"><span class="tile-i" aria-hidden="true">✧</span>' +
+      '<span class="tile-t">和 AI 聊聊</span><span class="tile-s">DeepSeek · 豆包 · 本地流程</span></a>' +
       "</div>" +
       '<p class="now-first"><a href="#/what">第一次来？先看反刍是什么</a></p>' +
       "</section>" +
@@ -302,7 +298,8 @@
       '<textarea id="said" rows="3" placeholder="照原样写，包括你觉得最难听的那句。例：考砸了，我是不是就是不行，越想越停不下来"></textarea>' +
       '<div id="saidOut" style="margin-top:10px"></div>' +
       '<div class="btns" style="margin-top:12px"><button class="btn" id="saveCheck" type="button">存下这次打卡</button>' +
-      '<a class="btn ghost" href="#/talk">找人聊聊</a></div></div></section>' +
+      '<a class="btn ghost" href="#/talk">找陪练聊聊</a></div>' +
+      '<p class="tiny" style="margin:10px 0 0"><a href="#/journal">看全部记录 / 表达性书写 →</a></p></div></section>' +
 
       '<section class="sec" id="suggestBox"></section>' +
 
@@ -314,10 +311,7 @@
       '<strong id="actTxt" style="font-size:15px">还没选</strong><p class="tiny" id="actMeta"></p></div>' +
       '<button class="btn sm" id="actSave" type="button">加上</button></div>' +
       '<input type="text" id="actOwn" placeholder="或自己写一件，带动词和时间" style="margin-top:10px"></div>' +
-      '<div class="list" style="margin-top:10px" id="actList"></div></section>' +
-
-      '<section class="sec"><h2>最近两周</h2><p class="hint">折线=每日强度均值，柱子=每日打断次数。趋势比某一天重要。</p>' +
-      '<div class="card">' + trendBlock() + "</div></section>";
+      '<div class="list" style="margin-top:10px" id="actList"></div></section>';
 
     var lv = $("#lv"), said = $("#said");
     $("#heroMore").addEventListener("click", function () { $("#nowSec").scrollIntoView({ behavior: "smooth", block: "start" }); });
@@ -442,7 +436,8 @@
       ["一件事想了三遍以上", "camera / next（换机位，再翻译成一个动作）"]].map(function (r) {
         return '<tr><td style="padding:8px 0;border-bottom:1px solid var(--line);color:var(--muted)">' + E.esc(r[0]) +
           '</td><td style="padding:8px 0;border-bottom:1px solid var(--line);text-align:right">' + E.esc(r[1]) + "</td></tr>";
-      }).join("") + "</table></div></section>";
+      }).join("") + "</table></div></section>" +
+      '<div class="btns"><a class="btn soft" href="#/journal">写下来分流</a><a class="btn ghost" href="#/talk">和陪练聊聊</a></div>';
     clickHook = null;
   }
 
@@ -606,23 +601,20 @@
       '<textarea id="jtext" rows="4" placeholder="写得越原样越好，包括你觉得丢人的那句"></textarea>' +
       '<div id="jout" style="margin-top:10px"></div>' +
       '<div class="btns" style="margin-top:10px"><button class="btn" id="jsave" type="button">存进记录</button>' +
-      '<a class="btn ghost" href="#/talk">聊聊</a></div></div></section>' +
-      '<section class="sec"><h2>两周走势</h2><div class="card">' + trendBlock() + "</div></section>" +
-      (CFG.apiBase ? '<section class="sec"><h2>全站匿名趋势</h2><div class="card" id="siteTrend">' + siteTrendPlaceholder() + "</div></section>" : "") +
-      '<section class="sec"><h2>表达性书写（4 天，每次 15–20 分钟）</h2>' +
-      '<p class="hint">可选。写了更难受就停 —— 这是本工具里的明确规则，不算失败。</p>' +
+      '<a class="btn ghost" href="#/talk">找陪练聊聊</a></div></div></section>' +
+      '<section class="sec"><h2>全部记录（' + S.journal.length + " 条）</h2>" +
+      '<p class="hint">分类由词表规则给出，命中词直接显示；判得不准可以手动改。</p>' +
+      '<div class="list" id="jlist">' + (S.journal.length ? S.journal.slice().reverse().map(jRow).join("") : '<div class="empty">还没有记录。上面写一条，就能看到规则怎么判。</div>') + "</div></section>" +
+      '<section class="sec"><details class="fold card"><summary><strong style="font-size:15px">可选 · 4 天表达性书写</strong>' +
+      '<span class="tiny">每次 15–20 分钟 · 写了更难受就停</span></summary>' +
       '<div class="list">' + D.writing.map(function (w, i) {
         var done = (S.writing[i] || {}).text;
         return '<div class="card item tap" data-w="' + i + '"><div class="glyph' + (done ? " b" : "") + '">' + (done ? "✓" : w.day) + "</div>" +
           '<div class="grow"><h3>第 ' + w.day + " 天：" + E.esc(w.title) + (done ? ' <span class="pill">写过</span>' : "") + "</h3>" +
           "<p>" + E.esc(w.prompt) + '</p></div><span class="chev">›</span></div>';
       }).join("") + "</div>" +
-      '<p class="tiny" style="margin-top:10px">' + E.esc(D.writingNote) + "</p></section>" +
-      '<section class="sec"><h2>全部记录（' + S.journal.length + " 条）</h2>" +
-      '<p class="hint">分类由词表规则给出，命中词直接显示；判得不准可以手动改。</p>' +
-      '<div class="list" id="jlist">' + (S.journal.length ? S.journal.slice().reverse().map(jRow).join("") : '<div class="empty">还没有记录。上面写一条，就能看到规则怎么判。</div>') + "</div></section>";
+      '<p class="tiny" style="margin-top:10px">' + E.esc(D.writingNote) + "</p></details></section>";
 
-    renderSiteTrend();
     var ta = $("#jtext");
     function preview() {
       var t = ta.value;
@@ -697,124 +689,329 @@
       '<p class="ref">数据依据：Treynor, Gonzalez &amp; Nolen-Hoeksema (2003) 的 RRS-10 二因子；Burwell &amp; Shirk (2007) 在青少年样本上的跟踪结果。</p></div>';
   }
 
+  /* 自评向导：入口 → 一次一题（选完自动下一题）→ 结果。全部在内存里，测完才写入 S.scale */
   function vScale() {
-    var sc = D.scale, answers = (S.scale && S.scale.answers) || {};
-    view.innerHTML =
-      '<section class="sec"><div class="card"><h2 style="margin:0 0 4px;font-size:17px">' + E.esc(sc.name) + "</h2>" +
-      '<p class="small muted">' + E.esc(sc.stem) + '</p><p style="margin:8px 0 0"><span class="pill gray">不联网 · 不上传 · 不是诊断</span></p></div></section>' +
-      '<section class="sec"><div class="list">' + sc.items.map(function (it, i) {
-        return '<div class="card"><p style="margin:0 0 8px;font-size:14.5px">' + (i + 1) + ". " + E.esc(it.t) +
-          ' <span class="tiny">（' + (it.d === "brood" ? "忧思" : "反省") + "）</span></p>" +
-          '<div class="chips">' + sc.options.map(function (o) {
-            return '<span class="chip' + (answers[i] === o.v ? " on" : "") + '" data-i="' + i + '" data-v="' + o.v + '">' + E.esc(o.label) + "</span>";
-          }).join("") + "</div></div>";
-      }).join("") + "</div>" +
-      '<div class="btns" style="margin-top:12px"><button class="btn" id="calc" type="button">算给我看</button>' +
-      '<button class="btn ghost" id="cleans" type="button">清空</button></div></section>' +
-      '<section class="sec" id="scaleres">' + (S.scale ? resHTML(S.scale) : "") + "</section>" +
-      '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">出处与免责</h2>' +
-      '<p class="ref">' + E.esc(sc.credit) + '</p><p class="ref">' + E.esc(sc.disclaimer) + "</p></div></section>";
+    var sc = D.scale;
+    var st = { phase: "intro", idx: 0, ans: {}, locked: false, gen: 0 };
 
-    clickHook = function (ev) {
-      var c = ev.target.closest(".chip[data-i]"); if (!c) return;
-      answers[+c.dataset.i] = +c.dataset.v;
-      $$('.chip[data-i="' + c.dataset.i + '"]').forEach(function (x) { x.classList.remove("on"); });
-      c.classList.add("on");
-    };
-    $("#calc").addEventListener("click", function () {
-      var missing = sc.items.filter(function (_, i) { return !answers[i]; }).length;
-      if (missing) { toast("还有 " + missing + " 题没答"); return; }
+    function drawIntro() {
+      view.innerHTML =
+        '<section class="sec"><div class="card pad-lg"><span class="pill gray">不联网 · 不上传 · 不是诊断</span>' +
+        '<h2 style="margin:10px 0 6px;font-size:19px">' + E.esc(sc.name) + "</h2>" +
+        '<p class="small muted" style="margin:0">' + E.esc(sc.stem) + "</p>" +
+        '<p class="tiny" style="margin:10px 0 0">共 ' + sc.items.length + " 题 · 约 2 分钟 · 一次只出一题，选完自动下一题</p>" +
+        '<button class="btn" id="qstart" type="button" style="margin-top:14px">开始自评</button></div></section>' +
+        (S.scale ? '<section class="sec"><h2>你的结果</h2>' + resHTML(S.scale) + "</section>" : "") +
+        '<section class="sec"><h2>最近两周的打卡</h2><p class="hint">折线=每日强度均值，柱子=每日打断次数。趋势比某一天重要。</p>' +
+        '<div class="card">' + trendBlock() + "</div></section>" +
+        '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">出处与免责</h2>' +
+        '<p class="ref">' + E.esc(sc.credit) + '</p><p class="ref">' + E.esc(sc.disclaimer) + "</p></div></section>";
+      $("#qstart").addEventListener("click", start);
+    }
+
+    function start() {
+      st.phase = "quiz"; st.idx = 0; st.ans = {}; st.locked = false; st.gen++;
+      drawQuiz();
+      window.scrollTo(0, 0);
+    }
+
+    function drawQuiz() {
+      var n = sc.items.length, i = st.idx, it = sc.items[i], picked = st.ans[i];
+      view.innerHTML =
+        '<section class="sec quiz">' +
+        '<div class="row between"><span class="small muted">第 ' + (i + 1) + " / " + n + " 题</span>" +
+        '<button class="btn sm ghost" id="qquit" type="button">退出</button></div>' +
+        '<div class="bar"><i style="width:' + ((i + 1) / n * 100) + '%"></i></div>' +
+        '<div class="card pad-lg quiz-card" id="qcard">' +
+        '<p class="quiz-stem">' + E.esc(sc.stem) + "</p>" +
+        '<h2 class="quiz-q">' + E.esc(it.t) + "</h2>" +
+        '<div class="quiz-opts">' + sc.options.map(function (o, k) {
+          return '<button class="qopt' + (picked === o.v ? " on" : "") + '" type="button" data-v="' + o.v + '">' +
+            '<b aria-hidden="true">' + "ABCD"[k] + "</b><span>" + E.esc(o.label) + "</span></button>";
+        }).join("") + "</div></div>" +
+        '<div class="row between quiz-foot">' +
+        (i > 0 ? '<button class="btn sm ghost" id="qprev" type="button">← 上一题</button>' : "<span></span>") +
+        '<span class="tiny">选完自动进入下一题</span></div>' +
+        "</section>";
+
+      $("#qquit").addEventListener("click", function () {
+        st.gen++; st.locked = false; st.phase = "intro"; drawIntro(); window.scrollTo(0, 0);
+      });
+      var prev = $("#qprev");
+      if (prev) prev.addEventListener("click", function () {
+        if (st.idx > 0) { st.gen++; st.locked = false; st.idx--; drawQuiz(); window.scrollTo(0, 0); }
+      });
+      $$(".qopt").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (st.locked) return;
+          st.locked = true;
+          st.ans[st.idx] = +b.dataset.v;
+          b.classList.add("on");
+          var g = st.gen;
+          later(260, function () {
+            if (g !== st.gen || !$("#qcard")) return;
+            st.locked = false;
+            if (st.idx >= sc.items.length - 1) { finish(); st.phase = "result"; drawResult(); }
+            else { st.idx++; drawQuiz(); }
+            window.scrollTo(0, 0);
+          });
+        });
+      });
+    }
+
+    function finish() {
       var brood = 0, reflect = 0;
-      sc.items.forEach(function (it, i) { if (it.d === "brood") brood += answers[i]; else reflect += answers[i]; });
-      S.scale = { ts: Date.now(), answers: answers, brood: brood, reflect: reflect, total: brood + reflect };
+      sc.items.forEach(function (it, i) { if (it.d === "brood") brood += st.ans[i]; else reflect += st.ans[i]; });
+      S.scale = { ts: Date.now(), answers: st.ans, brood: brood, reflect: reflect, total: brood + reflect };
       save();
-      $("#scaleres").innerHTML = resHTML(S.scale);
-      $("#scaleres").scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-    $("#cleans").addEventListener("click", function () { S.scale = null; answers = {}; save(); vScale(); toast("已清空"); });
+    }
+
+    function drawResult() {
+      var r = S.scale;
+      view.innerHTML =
+        '<section class="sec"><p class="small muted" style="margin:0 0 8px">测完了。下面是你的结果，分数只作参考。</p>' + resHTML(r) + "</section>" +
+        '<div class="btns" style="margin-bottom:14px"><button class="btn" id="qagain" type="button">再测一次</button>' +
+        '<a class="btn soft" href="#/break">去挑一张打断卡</a></div>' +
+        '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">出处与免责</h2>' +
+        '<p class="ref">' + E.esc(sc.credit) + '</p><p class="ref">' + E.esc(sc.disclaimer) + "</p></div></section>";
+      $("#qagain").addEventListener("click", start);
+    }
+
+    drawIntro();
+    clickHook = null;
   }
 
   /* =========================================================
      陪练
   ========================================================= */
+  /* =========================================================
+     陪练：AI 对话（DeepSeek / 豆包，经本站云函数转发）+ 本地 5 步流程
+  ========================================================= */
+  var TALK_MODELS = [
+    { id: "deepseek", name: "DeepSeek" },
+    { id: "doubao", name: "豆包" },
+    { id: "local", name: "本地流程" }
+  ];
+  var chatStatus = null, chatStatusTried = false;
+
+  function modelLabel(id) {
+    var m = TALK_MODELS.filter(function (x) { return x.id === id; })[0];
+    return m ? m.name : id;
+  }
+  function talkModel() {
+    var m = S.chatModel;
+    if (m !== "deepseek" && m !== "doubao" && m !== "local") m = CFG.apiBase ? "deepseek" : "local";
+    return (!CFG.apiBase && m !== "local") ? "local" : m;
+  }
+  function chatChip(id, model) {
+    var off = id !== "local" && CFG.apiBase && chatStatus && chatStatus[id] === false;
+    var dim = id !== "local" && !CFG.apiBase;
+    return '<button class="chip' + (id === model ? " on" : "") + (dim ? " dim" : "") + '" type="button" data-model="' + id + '">' +
+      E.esc(modelLabel(id)) + (off ? " · 未配置" : "") + "</button>";
+  }
+  function modelNote(model) {
+    if (!CFG.apiBase) return "这个地址是 GitHub 静态镜像：只有本地流程（不联网）。AI 对话只在正式站（qoder.zone）可用。";
+    if (model === "local") return "本地预设流程：说清事件 → 判重复/新信息 → 换机位 → 一个动作 → 停止信号。不联网、不上传，也不会真的理解你。";
+    var base = "AI 模式：你发的消息会经本站云函数转给「" + modelLabel(model) + "」生成回复，不保存到本站服务器；聊天只留在这台设备。它不是真人，也不是治疗师。";
+    if (chatStatus && chatStatus[model] === false) return base + " 它目前还没有接上密钥（管理员要在 Sites 设置里填），可以先换一个模型。";
+    return base;
+  }
+  function loadChatStatus() {
+    if (!CFG.apiBase || chatStatusTried) return;
+    chatStatusTried = true;
+    fetch(CFG.apiBase + "/api/chat", { headers: { accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.models) { chatStatusTried = false; return; }
+        chatStatus = j.models;
+        var chips = $("#models");
+        if (chips) chips.innerHTML = TALK_MODELS.map(function (m) { return chatChip(m.id, talkModel()); }).join("");
+        var note = $("#modelNote");
+        if (note) note.textContent = modelNote(talkModel());
+      })
+      .catch(function () { chatStatusTried = false; });
+  }
+
   function vTalk() {
+    var model = talkModel();
+    if (S.chatModel !== model) S.chatModel = model;
+    if (!Array.isArray(S.chat)) S.chat = [];
+    loadChatStatus();
+
     view.innerHTML =
-      '<section class="sec"><div class="card"><div class="row between"><div class="grow">' +
-      '<strong style="font-size:15px">本地陪练 · 5 步预设流程</strong>' +
-      '<p class="tiny" style="margin-top:4px">说清事件 → 判重复/新信息 → 换机位 → 一个动作 → 停止信号。' +
-      "不会学习、不理解你，也不联网。" +
-      (window.RUMI_CONFIG && window.RUMI_CONFIG.apiBase ? "（检测到已配置后端地址，可在“我的 → 数据与隐私”查看）" : "") +
-      '</p></div><button class="btn sm ghost" id="reset" type="button">重开</button></div></div></section>' +
+      '<section class="sec"><div class="card"><div class="row between"><strong style="font-size:15px">选一个陪练</strong>' +
+      '<button class="btn sm ghost" id="reset" type="button">' + (model === "local" ? "重开" : "清空对话") + "</button></div>" +
+      '<div class="chips" id="models" style="margin-top:10px">' + TALK_MODELS.map(function (m) { return chatChip(m.id, model); }).join("") + "</div>" +
+      '<p class="tiny" id="modelNote" style="margin:10px 0 0">' + E.esc(modelNote(model)) + "</p></div></section>" +
       '<div class="chat" id="chat"></div>' +
-      '<div class="compose"><textarea id="say" rows="1" placeholder="接着写……"></textarea>' +
+      '<div class="compose"><textarea id="say" rows="1" placeholder="' + (model === "local" ? "接着写……" : "说说刚才那句停不下来的话……") + '"></textarea>' +
       '<button class="btn sm" id="go" type="button" style="width:76px">发送</button></div>';
 
-    var box = $("#chat");
-    function bubble(role, text, hint) {
+    var box = $("#chat"), busy = false;
+    function attached() { return $("#chat") === box; }
+    function bubble(role, text) {
       var d = document.createElement("div");
       d.className = "msg " + role; d.textContent = text;
       box.appendChild(d);
-      if (hint) { var h = document.createElement("div"); h.className = "msg sys"; h.textContent = hint; box.appendChild(h); }
-      d.scrollIntoView({ block: "end" });
+      if (attached()) d.scrollIntoView({ block: "end" });
       return d;
     }
+    function pushCoach(role, text) { S.coach.push({ role: role, text: text }); save(); }
+    function appendCrisis() {
+      var d = document.createElement("div");
+      d.className = "crisis"; d.style.maxWidth = "100%";
+      d.innerHTML = "<h3>先处理安全，再处理想法</h3><ol>" +
+        D.help.steps.map(function (s) { return "<li>" + E.esc(s) + "</li>"; }).join("") + "</ol>" +
+        D.help.lines.map(function (l) { return '<a class="hotline" href="' + l.tel + '">' + E.esc(l.num) + "</a>"; }).join("") +
+        '<p class="tiny">这段话只存在这台设备，没有发出去。拨号是你手机自己的动作。</p>' +
+        '<a class="btn warn" href="#/help" style="margin-top:10px">打开完整求助页</a>';
+      box.appendChild(d);
+      if (attached()) d.scrollIntoView({ block: "end" });
+    }
+
+    /* ---------- 本地流程 ---------- */
     function ask(nodeId) {
       var n = E.coach.nodes[nodeId];
-      bubble("them", n.ask, n.hint ? "示例：" + n.hint : null);
+      bubble("them", n.ask);
+      if (n.hint) bubble("sys", "示例：" + n.hint);
     }
-    function push(role, text) { S.coach.push({ role: role, text: text }); save(); }
-
-    if (!S.coach.length) {
-      bubble("sys", "这是本地预设流程，不是 AI，也不是治疗师。命中危机词时它会立刻把求助页推给你，不再往下问。");
-      push("sys", "（新开始一轮）");
-      ask("s1");
-    } else {
-      S.coach.forEach(function (m) { bubble(m.role, m.text); });
-      if (!S.coachState.done) ask(S.coachState.node);
-      else bubble("sys", "这一轮已经走到“一个动作 + 停止信号”。做完动作可以重开一轮，或直接去记录页看趋势。");
-    }
-
-    function send() {
-      var ta = $("#say"), t = ta.value.trim();
-      if (!t) return;
-      ta.value = "";
-      bubble("me", t); push("me", t);
-
-      var crisis = E.isCrisis(t);
-      if (crisis.length) {
-        bubble("sys", "我停在这里，不接着问下去了。");
-        push("sys", "（命中危机词：" + crisis.join("、") + "）");
-        var d = document.createElement("div");
-        d.className = "crisis"; d.style.maxWidth = "100%";
-        d.innerHTML = "<h3>先处理安全，再处理想法</h3><ol>" +
-          D.help.steps.map(function (s) { return "<li>" + E.esc(s) + "</li>"; }).join("") + "</ol>" +
-          D.help.lines.map(function (l) { return '<a class="hotline" href="' + l.tel + '">' + E.esc(l.num) + "</a>"; }).join("") +
-          '<p class="tiny">这些话只存在这台设备，没有发出去。拨号是你手机自己的动作。</p>' +
-          '<a class="btn warn" href="#/help" style="margin-top:10px">打开完整求助页</a>';
-        box.appendChild(d); d.scrollIntoView({ block: "end" });
-        return;
-      }
-
+    function localStep(t) {
       var out = E.coachStep(S.coachState.node, t);
       if (out.finish) {
-        bubble("them", out.say); push("them", out.say);
+        bubble("them", out.say); pushCoach("them", out.say);
         S.coachState.done = true;
         S.journal.push({ ts: Date.now(), text: t, kind: E.classify(t).kind, why: "陪练最后一步", words: [] });
         save();
         var link = document.createElement("a");
         link.className = "btn soft"; link.href = "#/journal"; link.textContent = "去看这一轮的记录";
         link.style.maxWidth = "100%"; box.appendChild(link);
+        if (attached()) link.scrollIntoView({ block: "end" });
         return;
       }
-      if (out.stay) { bubble("them", out.say); push("them", out.say); return; }
+      if (out.stay) { bubble("them", out.say); pushCoach("them", out.say); return; }
       S.coachState.node = out.node; save();
-      bubble("them", out.say, out.hint ? "示例：" + out.hint : null);
-      push("them", out.say);
+      bubble("them", out.say);
+      if (out.hint) bubble("sys", "示例：" + out.hint);
+      pushCoach("them", out.say);
+    }
+
+    /* ---------- AI 模式 ---------- */
+    function aiSend(t, isRetry) {
+      if (!isRetry) {
+        S.chat.push({ role: "user", text: t, ts: Date.now() });
+        save();
+        bubble("me", t);
+      }
+      busy = true;
+      var goBtn = $("#go"); if (goBtn) goBtn.disabled = true;
+      var pending = bubble("sys", "正在想…"); pending.classList.add("thinking");
+      var msgs = S.chat.filter(function (m) { return m.role === "user" || m.role === "assistant"; })
+        .slice(-12).map(function (m) { return { role: m.role, content: m.text }; });
+      var ctl = ("AbortController" in window) ? new AbortController() : null;
+      var timer = ctl ? setTimeout(function () { ctl.abort(); }, 20000) : null;
+      function settle() {
+        if (timer) clearTimeout(timer);
+        busy = false;
+        if (pending && pending.parentNode) pending.parentNode.removeChild(pending);
+        var g = $("#go"); if (g) g.disabled = false;
+      }
+      fetch(CFG.apiBase + "/api/chat", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ model: model, messages: msgs }),
+        signal: ctl ? ctl.signal : undefined
+      }).then(function (res) {
+        return res.json().then(function (j) { return { ok: res.ok, status: res.status, j: j || {} }; },
+          function () { return { ok: res.ok, status: res.status, j: {} }; });
+      }).then(function (r) {
+        settle();
+        if (r.ok && r.j && r.j.ok && typeof r.j.reply === "string") {
+          S.chat.push({ role: "assistant", text: r.j.reply, model: r.j.model || "", ts: Date.now() });
+          save();
+          bubble("them", r.j.reply);
+          if (r.j.safety && r.j.safety.action === "route_help") appendCrisis();
+          return;
+        }
+        aiFail(r.j && r.j.error);
+      }).catch(function () { settle(); aiFail("network"); });
+    }
+    function aiFail(code) {
+      var msg;
+      if (code === "service_not_configured") msg = "这个模型的密钥还没填好（站点管理员要在 Sites 设置里填 " + (model === "doubao" ? "ARK_API_KEY" : "DEEPSEEK_API_KEY") + "）。可以先换另一个模型，或切到「本地流程」。";
+      else if (code === "model_unavailable") msg = "AI 这次没有回话（可能超时、网络不好或额度用完了）。可以点下面再发一次，或切到「本地流程」。";
+      else if (code === "invalid_input") msg = "这条消息没发出去（内容为空或太长）。再发一次试试。";
+      else msg = "没连上 AI（网络不通或服务暂时不可用）。可以再发一次，或切到「本地流程」。";
+      bubble("sys", msg);
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.className = "btn sm ghost"; btn.textContent = "再发一次";
+      btn.style.margin = "6px auto 0"; btn.style.display = "block";
+      btn.addEventListener("click", function () {
+        if (busy) return;
+        var last = S.chat[S.chat.length - 1];
+        if (last && last.role === "user") aiSend(last.text, true);
+      });
+      box.appendChild(btn);
+      if (attached()) btn.scrollIntoView({ block: "end" });
+    }
+
+    /* ---------- 开屏 ---------- */
+    if (model === "local") {
+      if (!S.coach.length) {
+        bubble("sys", "这是本地预设流程，不是 AI，也不是治疗师。命中危机词时它会立刻把求助页推给你，不再往下问。");
+        pushCoach("sys", "（新开始一轮）");
+        ask("s1");
+      } else {
+        S.coach.forEach(function (m) { bubble(m.role, m.text); });
+        if (!S.coachState.done) ask(S.coachState.node);
+        else bubble("sys", "这一轮已经走到“一个动作 + 停止信号”。做完动作可以重开一轮，或去记录里看这一轮。");
+      }
+    } else {
+      if (!S.chat.length) {
+        bubble("sys", "AI 陪练不是真人、不是治疗师，也不能替代你身边的成年人。它能听你说，然后一次只往前推一小步。");
+        bubble("sys", "例：考砸了，我是不是就是不行，越想越停不下来");
+      } else {
+        S.chat.forEach(function (m) { bubble(m.role === "user" ? "me" : "them", m.text); });
+      }
+      if (chatStatus && chatStatus[model] === false) bubble("sys", modelLabel(model) + " 还没有接上密钥，现在发送会失败。可以先换另一个模型，或切到「本地流程」。");
+    }
+
+    function send() {
+      var ta = $("#say"), t = ta.value.trim();
+      if (!t || busy) return;
+      ta.value = "";
+      var crisis = E.isCrisis(t);
+      if (model === "local") {
+        bubble("me", t); pushCoach("me", t);
+        if (crisis.length) {
+          bubble("sys", "我停在这里，不接着问下去了。");
+          pushCoach("sys", "（命中危机词：" + crisis.join("、") + "）");
+          appendCrisis();
+          return;
+        }
+        localStep(t);
+        return;
+      }
+      // AI 模式：命中危机词的话不发出去，也不进历史
+      if (crisis.length) {
+        bubble("me", t);
+        bubble("sys", "我停在这里，不接着问下去了。这段话没有发出去。");
+        appendCrisis();
+        return;
+      }
+      aiSend(t, false);
     }
     $("#go").addEventListener("click", send);
-    $("#say").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+    $("#say").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+    $("#models").addEventListener("click", function (ev) {
+      var b = ev.target.closest(".chip[data-model]"); if (!b) return;
+      var id = b.dataset.model;
+      if (!CFG.apiBase && id !== "local") { toast("这个地址是静态镜像，AI 对话只在正式站可用"); return; }
+      if (busy) { toast("等这条回复出来再切换"); return; }
+      S.chatModel = id; save(); vTalk();
+    });
     $("#reset").addEventListener("click", function () {
-      S.coach = []; S.coachState = { node: "s1", done: false }; save(); vTalk(); toast("重开一轮");
+      if (busy) { toast("等这条回复出来再操作"); return; }
+      if (model === "local") { S.coach = []; S.coachState = { node: "s1", done: false }; save(); vTalk(); toast("重开一轮"); }
+      else { S.chat = []; save(); vTalk(); toast("对话已清空"); }
     });
     clickHook = null;
   }
@@ -824,7 +1021,9 @@
   ========================================================= */
   function vMore() {
     var cfg = window.RUMI_CONFIG || {};
-    var c = { checks: S.checks.length, breaks: S.breaks.length, journal: S.journal.length, me: S.coach.filter(function (m) { return m.role === "me"; }).length, resets: (S.resets && S.resets.total) || 0 };
+    var c = { checks: S.checks.length, breaks: S.breaks.length, journal: S.journal.length,
+      me: S.coach.filter(function (m) { return m.role === "me"; }).length + S.chat.filter(function (m) { return m.role === "user"; }).length,
+      resets: (S.resets && S.resets.total) || 0 };
     var earned = E.resetBadges(S.resets);
     var earnedIds = earned.map(function (b) { return b.id; });
     view.innerHTML =
@@ -832,7 +1031,7 @@
       '<p class="tiny" style="margin-top:4px">打卡 ' + c.checks + " · 打断 " + c.breaks + " · 记录 " + c.journal + " · 陪练发言 " + c.me + " · 重启 " + c.resets + " 次</p></div>" +
       '<span class="pill">' + (c.breaks + c.journal > 0 ? "有内容" : "空") + "</span></div>" +
       '<div class="bar" style="margin-top:12px"><i style="width:' + Math.min((c.breaks + c.checks) / 30 * 100, 100) + '%"></i></div>' +
-      '<p class="tiny">30 次动作算一轮完整使用；两周平均强度自己会画在记录页。</p></div></section>' +
+      '<p class="tiny">30 次动作算一轮完整使用；两周平均强度自己会画在自评页。</p></div></section>' +
       '<section class="sec"><div class="card"><div class="row between"><strong style="font-size:15.5px">60 秒重启</strong>' +
       '<span class="pill">★ × ' + c.resets + "</span></div>" +
       '<p class="tiny" style="margin-top:4px">每完成一次 +1 颗专注星星；同一方式做到 3 次点亮称号。</p>' +
@@ -842,19 +1041,22 @@
       }).join("") + "</div>" +
       '<a class="btn soft" href="#/reset" style="margin-top:12px">现在按一下暂停键</a></div></section>' +
       '<section class="sec"><div class="list">' +
+      menu("#/journal", "✎", "写下来分流", "把一句话分成“在重复 / 可行动” · 全部记录与表达性书写", "b") +
       menu("#/what", "？", "反刍是什么", "两个具体例子 + 三个当场判断的问题", "b") +
       menu("#/help", "12356", "求助与热线", "现在就打 · 也教怎么判断该不该找专业帮助", "a") +
       menu("#/parents", "长", "家长 / 老师怎么说", "别陪着一起绕圈（共同反刍）", "b") +
       menu("#/privacy", "隐", "数据与隐私",
-        cfg.apiBase ? (S.upload ? "匿名数字上报：已开启 · 可在这一页关掉" : "匿名数字上报：已关闭 · 一切都在这台设备")
+        cfg.apiBase ? (S.upload ? "匿名数字上报：已开启 · AI 陪练会联网 · 可在这一页关掉" : "匿名数字上报：已关闭 · AI 陪练会联网 · 其余都在本机")
           : "未配置后端 · 纯本地") +
       menu("#/sources", "※", "来源与局限", "每句话的出处，以及做不到什么") +
       "</div></section>" +
+      (cfg.apiBase ? '<section class="sec"><h2>全站匿名趋势</h2><div class="card" id="siteTrend">' + siteTrendPlaceholder() + "</div></section>" : "") +
       '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">这个工具在做什么</h2>' +
       '<p class="small">反刍（rumination）指反复想负面事件的原因、含义和后果，而不去解决问题。它会让情绪低得更久，也和青少年的抑郁、焦虑症状相关。' +
       "本工具只做三件事：让你察觉“我在绕”，给一个马上能做的打断动作，把“为什么”翻译成“下一步”。</p>" +
       '<p class="tiny" style="margin-top:8px">中科院心理所《中国国民心理健康发展报告（2019—2020）》：青少年抑郁症状检出率 24.6%（重度 7.4%）；小学约一成、初中约三成、高中接近四成。这是筛查阳性率，不等于确诊。</p></div></section>';
     clickHook = null;
+    if (cfg.apiBase) renderSiteTrend();
   }
 
   function vHelp() {
@@ -863,7 +1065,7 @@
       "<li>去学校心理咨询室，或直接跟班主任说一句“我需要心理老师”</li>" +
       "<li>拨 12356 时可以问本地的青少年心理资源在哪、怎么挂号</li>" +
       "<li>三甲医院精神科/心理科、当地精神卫生中心，都可以自己挂号</li>" +
-      "<li>先在记录页写一句“我现在最害怕的是……”，然后把这段给一个成年人看，比组织语言更省事</li></ul></div></section>" +
+      '<li>先在「写下来分流」里写一句“我现在最害怕的是……”，然后把这段给一个成年人看，比组织语言更省事</li></ul></div></section>' +
       '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">什么时候该找专业帮助</h2><ul class="steps">' +
       "<li>情绪低落或停不下来的想，连续两周以上</li><li>睡眠、吃饭、上学受到明显影响</li>" +
       "<li>出现自伤念头，或开始安排东西、写像告别的话</li><li>朋友全断了、原来喜欢的事也不做了</li></ul>" +
@@ -899,7 +1101,7 @@
       '<p class="tiny">重复标记：' + D.lexicon.repeat.join("、") + "</p>" +
       '<p class="tiny" style="margin-top:6px">行动标记：' + D.lexicon.action.join("、") + "</p>" +
       '<p class="tiny" style="margin-top:6px">危机词：' + D.crisisWords.join("、") + "</p>" +
-      '<p class="ref">它不懂语义、也不学习，只做字符串包含匹配。判得不准就在记录里改——这条路径本来就是设计的一部分。</p></div></section>';
+      '<p class="ref">它不懂语义、也不学习，只做字符串包含匹配。判得不准就在「写下来分流」里改——这条路径本来就是设计的一部分。</p></div></section>';
     clickHook = null;
   }
 
@@ -914,8 +1116,8 @@
           ' aria-label="匿名数字上报开关"><div class="grow"><strong style="font-size:15px">匿名数字上报：' +
           (S.upload ? "已开启" : "已关闭") + "</strong>" +
           '<p class="tiny" style="margin-top:2px">开了之后，只把下面这几样数字发给本站后端；关了就一个字节都不发。</p></div></div>' +
-          '<p class="tiny" style="margin-top:12px">会发：日期、强度 0–10、卡片编号、打断前后各几分、一个随机设备代号（<code>' + E.esc(deviceId().slice(0, 8)) + "…</code>）。<br>" +
-          "不会发：你写的任何文字、日志、书写、量表答题、对话内容、姓名、手机号、位置、通讯录。命中危机词的那一次即使开着也不发。</p>" +
+          '<p class="tiny" style="margin-top:12px">匿名上报会发：日期、强度 0–10、卡片编号、打断前后各几分、一个随机设备代号（<code>' + E.esc(deviceId().slice(0, 8)) + "…</code>）。<br>" +
+          "匿名上报不会发：你写的任何文字、日志、书写、量表答题、陪练与 AI 对话内容、姓名、手机号、位置、通讯录。命中危机词的那一次即使开着也不发。</p>" +
           '<p class="tiny" style="margin-top:8px">后端只保留 30 天；全站汇总按人·日合并，开启上传的设备不足 5 台时不生成分组数字。' +
           (pCount ? "当前有 " + pCount + " 条在等设备联网补发。" : "当前没有待补发的数据。") + "</p>" +
           '<div class="btns" style="margin-top:12px"><a class="btn ghost" href="admin.html">看全站汇总页</a>' +
@@ -928,8 +1130,14 @@
       '<div class="card item tap" id="clr"><div class="glyph a">✕</div><div class="grow"><h3>立刻清空全部数据</h3><p>含设备代号与待补发队列，不可撤销</p></div></div>' +
       '<a class="card item tap" href="#/help"><div class="glyph b">☏</div><div class="grow"><h3>如果现在很难受</h3><p>求助入口</p></div></a>' +
       "</div></section>" +
+      '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">AI 陪练会联网，其它功能不会</h2>' +
+      (CFG.apiBase
+        ? '<p class="small">在「陪练」里选 DeepSeek 或豆包时，你发出的每句话会经本站后端转给对应的大模型服务商，用来生成回复。本站后端不保存对话内容，但模型服务商会按其规则处理请求。回复由 AI 生成，不是真人，也不是治疗师，可能说错；别把它当诊断，也别在对话里写真实姓名、学校、电话这些能认出你的信息。</p>' +
+          '<p class="tiny" style="margin-top:8px">命中危机词（如“不想活”）的那一句会在你手机上被拦下，不发出去，只引导你找真人和 12356。选「本地流程」就一个字节都不发，只是预设脚本。</p>'
+        : '<p class="small">这个地址是纯静态镜像，没有 AI 通道：「陪练」只有本地流程（预设脚本，不联网、不上传）。AI 对话只在正式站 <a href="https://rumi-break-t3tamdheczu.qoder.zone/" target="_blank" rel="noopener">rumi-break-t3tamdheczu.qoder.zone</a> 可用。</p>') +
+      "</div></section>" +
       '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">为什么坚持本地存</h2>' +
-      '<p class="small">反刍的内容往往是一个孩子最不愿被别人看到的那部分。把它默认写进云端，等于让工具本身变成风险来源。所以上报是关的，要你自己开；开也只走数字，文字永远不出这台设备。</p>' +
+      '<p class="small">反刍的内容往往是一个孩子最不愿被别人看到的那部分。把它默认写进云端，等于让工具本身变成风险来源。所以上报是关的，要你自己开；开也只走数字。唯一会联网的文字，是你主动在 AI 陪练里发给大模型的那几句。</p>' +
       '<p class="tiny" style="margin-top:8px">后端代码在本仓库 <code>functions/</code> + <code>schema.sql</code>，另一条自建路径（阿里云函数计算）在 <code>docs/BACKEND-ALIYUN.md</code>。</p></div></section>';
 
     var sw = $("#upSwitch");
@@ -1248,7 +1456,7 @@
 
   /* ---------------- 路由 ---------------- */
   var ROUTES = { today: vToday, break: vBreak, journal: vJournal, scale: vScale, talk: vTalk, more: vMore, help: vHelp, parents: vParents, sources: vSources, privacy: vPrivacy, reset: vReset, what: vWhat };
-  var TABS = { today: 1, break: 1, journal: 1, scale: 1, more: 1 };
+  var TABS = { today: 1, break: 1, scale: 1, more: 1 };
 
   function render() {
     var seg = (location.hash || "#/today").replace(/^#\//, "").split("/");
@@ -1265,7 +1473,7 @@
     pageTitle.textContent = meta[0]; pageSub.textContent = name === "today" ? "" : meta[1];
     backBtn.hidden = !!TABS[name];
     ROUTES[name]();
-    markTab(name === "talk" ? "#/more" : "#/" + name);
+    markTab(name === "talk" || name === "journal" ? "#/more" : "#/" + name);
     window.scrollTo(0, 0);
   }
   function markTab(href) {

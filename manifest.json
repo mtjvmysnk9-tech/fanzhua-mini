@@ -1,7 +1,7 @@
 {
   "name": "反刍打断 · 青少年越想越累的自我调节工具",
   "short_name": "反刍打断",
-  "description": "帮 12–18 岁识别并打断反刍思维：温度计、打断卡片、日志分流、RRS 自评、本地陪练。数据默认只存在本机。",
+  "description": "帮 12–18 岁识别并打断反刍思维：温度计、打断卡片、写下来分流、一次一题自评、AI 陪练（DeepSeek / 豆包 / 本地流程）。数据默认只存在本机。",
   "start_url": "index.html",
   "scope": "./",
   "display": "standalone",

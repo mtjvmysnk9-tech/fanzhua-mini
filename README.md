@@ -1,23 +1,23 @@
 # 反刍打断
 
-帮 12–18 岁的人处理「越想越累」的移动端 H5 原型：0–10 强度温度计 + 写下脑子里那句原话，按词表分流成「在重复 / 可行动」，推一张 1–3 分钟就能做完的打断卡，再把「为什么」翻译成「下一步」。今天页另有一个「我脑子好乱」按钮，进入 60–90 秒的全屏重启（擦除乱码 / 深海呼吸 / 5-4-3-2-1 降落，三选一），完成后掉一颗专注星星、攒本地称号。
+帮 12–18 岁的人处理「越想越累」的移动端 H5：0–10 强度温度计 + 写下脑子里那句原话，按词表分流成「在重复 / 可行动」，推一张 1–3 分钟就能做完的打断卡，再把「为什么」翻译成「下一步」。自评是 10 题一次一题的向导；「陪练」可选 DeepSeek / 豆包（正式站经同源 Function 转发）或本地预设流程；「我脑子好乱」进入 60–90 秒全屏重启（擦除乱码 / 深海呼吸 / 5-4-3-2-1 降落三选一），完成后掉一颗专注星星、攒本地称号。
 
-线上地址（本仓库经 GitHub Pages 部署）：<https://mtjvmysnk9-tech.github.io/fanzhua-mini/>
-正式站点（含真实上报）：<https://rumi-break-t3tamdheczu.qoder.zone/>
+线上地址（本仓库经 GitHub Pages 部署，纯静态镜像）：<https://mtjvmysnk9-tech.github.io/fanzhua-mini/>
+正式站点（含匿名上报与 AI 陪练）：<https://rumi-break-t3tamdheczu.qoder.zone/>
 
 ## 结构
 
 | 文件 | 作用 |
 | --- | --- |
-| `index.html` | 单页外壳 + 底部五个入口（今天 / 打断 / 记录 / 自评 / 我的），hash 路由 |
+| `index.html` | 单页外壳 + 底部四个入口（今天 / 打断 / 自评 / 我的），hash 路由；记录、重启、陪练、科普从页面内进入 |
 | `admin.html` | 全站匿名汇总页，只读，不进底部导航 |
 | `assets/js/data.js` | 内容层：卡片文案、量表条目、词表、重启流程与科普页、来源——改文案只动这里 |
-| `assets/js/engine.js` | 逻辑层：分流、危机识别、推荐、陪练状态机、称号判定，全是纯函数 |
-| `assets/js/app.js` | 视图层：表单、计时动画、趋势图、导入导出、上报队列 |
+| `assets/js/engine.js` | 逻辑层：分流、危机识别、推荐、本地陪练状态机、称号判定，全是纯函数 |
+| `assets/js/app.js` | 视图层：表单、计时动画、自评向导、AI 对话、趋势图、导入导出、上报队列 |
 | `assets/js/config.js` | 后端开关：按域名决定 `apiBase` 与是否允许上传 |
-| `functions/` | 正式后端的接口（校验 + 聚合），`routes.mjs` 纯业务、依赖注入 |
+| `functions/` | 正式后端的接口（校验 + 聚合 + AI 陪练转发），`routes.mjs` 纯业务、依赖注入 |
 | `schema.sql` | 上报表结构，只走迁移 API 支持的 DDL 子集 |
-| `dev/` | 本地一键复现：构建 + 起服务 + 46 条回归测试（接口 38 + 重启纯逻辑 8） |
+| `dev/` | 本地一键复现：构建 + 起服务 + 74 条回归测试（接口 66 + 重启纯逻辑 8） |
 | `docs/` | 设计思路、后端方案与合规清单 |
 
 前端无构建步骤、无依赖包、无第三方脚本。
@@ -28,8 +28,9 @@
 | --- | --- | --- |
 | 页面 | 完全一样 | 完全一样 |
 | `config.js` 判定 | `apiBase` 空 | `/functions/v1/app` |
-| 联网请求 | **一个都不发** | 只在手动打开上报后发 |
+| 联网请求 | **一个都不发** | 匿名上报手动打开后才发；AI 陪练经同源 Function 发 |
 | 全站趋势 / 汇总页 | 不显示 | 有 |
+| 陪练 | 只有本地流程 | AI（DeepSeek / 豆包）+ 本地流程 |
 | 数据落在 | 只在你手机的 `localStorage` | 本机 + 云端匿名数字表 |
 
 同一个包放到哪个域名上就自动长成哪个样子，靠的是 `assets/js/config.js` 里的域名判断，没有两份代码。
@@ -49,6 +50,12 @@
 
 接口契约、字段校验规则、为什么选这个而不是阿里云 FC，在 [docs/BACKEND-ALIYUN.md](docs/BACKEND-ALIYUN.md)；阿里云 FC + 百炼的示例代码仍在 `aliyun-fc/`，作为换平台的备选。
 
+## 后端：AI 陪练
+
+`/api/chat` 只认两个模型：`deepseek`（`DEEPSEEK_API_KEY`）和 `doubao`（`ARK_API_KEY`，可选 `ARK_MODEL` 覆盖模型 id）。密钥只放服务端环境变量（Sites Portal → Secrets），不进仓库也不进前端；没配的模型在页面上标「未配置」，调用返回 503 `service_not_configured`。上游地址与模型 id 固定在服务端，客户端只能选白名单里的 id。
+
+服务端只转发最近 12 条、每条截到 600 字，加上固定系统提示（12–18 岁陪练，不诊断、不建议用药、≤60 字、一次只推一步）；输出会过一遍过滤（出现诊断/停药类词就换成兜底句）。命中危机词时服务端直接回求助话术、不调上游；前端在发出前也会先拦一次。对话不写数据库，只留在本机 `localStorage`；`GET /api/chat` 只回两个模型的布尔可用状态。
+
 ## 数据说明
 
 - 量表条目取自 Nolen-Hoeksema & Morrow (1991) 的 RRS 短形式条目池，二因子结构来自 Treynor 等 (2003)，中文措辞参考韩秀、杨宏飞 (2009)；**分级只看忧思那一半**，反省高不等于有病。
@@ -65,7 +72,7 @@
 ```
 deno run --allow-read --allow-write dev/build.mjs   # 生成 dist/
 deno run --allow-read --allow-net dev/server.mjs    # http://127.0.0.1:8787
-deno run --allow-read --allow-net dev/test.mjs      # 46 条回归（接口 + 重启逻辑）
+deno run --allow-read --allow-env dev/test.mjs      # 74 条回归（接口 + 重启逻辑）
 ```
 
-地址写 `localhost` 时和正式站点一样允许上报，方便在本地验证整条链路。
+地址写 `localhost` 时和正式站点一样允许上报，方便在本地验证整条链路；本机没配 `DEEPSEEK_API_KEY` / `ARK_API_KEY` 时陪练的 AI 模式会报「未配置」，可切「本地流程」。
