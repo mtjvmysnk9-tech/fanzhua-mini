@@ -1,6 +1,6 @@
 /* 内容层：工具卡、量表、词表、来源。改文案只动这里，逻辑在 app.js / engine.js */
 window.RUMI_DATA = {
-  version: "1.0.0",
+  version: "1.1.0",
   storageKey: "fanzhua.v1",
 
   triggers: ["考试/成绩", "和同学朋友", "老师", "爸妈/家里", "外貌/身材", "手机/网络", "关于未来", "说不清"],
@@ -146,7 +146,7 @@ window.RUMI_DATA = {
   /* ============ 反刍是什么（科普页） ============ */
   rumination: {
     lede: "反刍（rumination）是同一件事被反复回放，但每一圈都不产生新东西：同样的问题、同样的自责、同样的假设，转一圈回到原点。它和“想得多”的区别不在想了多久，而在这一圈有没有把你带近下一步。",
-    why: "研究里和抑郁症状绑得更紧的是“忧思”那一半：抽象地问“为什么我总是这样”；“反省”那一半——分析、找路——不一定是坏事。",
+    why: "研究里和抑郁症状绑得更紧的是“消极沉思”那一半：抽象地问“为什么我总是这样”；“反省深思”那一半——分析、弄清楚自己为什么难受——和情绪的关系更复杂，不能简单算作积极思考。",
     cases: [
       {
         t: "卡在考场外",
@@ -177,33 +177,186 @@ window.RUMI_DATA = {
   ],
   writingNote: "表达性书写源于 Pennebaker & Beall (1986, JPSP) 的范式：连续几天、每次 15–20 分钟写最深的想法。成人研究里对情绪与躯体指标有小到中等效应；青少年、以及正处于高强度痛苦中的样本，结果并不一致，也有人写完更难受。所以这个练习在本工具里是“可选项”，不是任务；写了更糟就停，并考虑找专业人士。",
 
-  /* ============ 自评：RRS 条目（教育版） ============ */
+  /* ============ 第一环节：反刍思维自测（RRS-10 中文版，措辞按老师文档原样） ============ */
   scale: {
-    name: "反刍风格自评（教育版，10 题）",
-    stem: "最近一个月，当你心情低落、难受的时候，你有多常做下面这些事？",
+    name: "冗思反应量表",
+    en: "RRS-10",
+    kicker: "第一环节 · 反刍思维自测",
+    intro: [
+      "人们在感到忧伤时会去想或者去做许多不同的事情。请阅读以下各项，看看当你感到忧伤、沮丧时是否有这些想法和行动及其程度，请在右边相应的数字上打勾。",
+      "1分：从来没有；2分：有时；3分：经常；4分：总是发生",
+      "请记住依据你通常的做法作答，而不是想当然自己会怎样做。"
+    ],
     options: [
-      { label: "从不", v: 1 }, { label: "有时", v: 2 }, { label: "常常", v: 3 }, { label: "几乎总是", v: 4 }
+      { label: "从来没有", v: 1 }, { label: "有时", v: 2 }, { label: "经常", v: 3 }, { label: "总是发生", v: 4 }
     ],
     items: [
-      { t: "我常常想：我究竟做了什么会导致这样", d: "brood" },
-      { t: "我常常想：为什么我总是要面对这些问题，别人却没有", d: "brood" },
-      { t: "我常常想：我为什么不能把事情处理得更好", d: "brood" },
-      { t: "我常常想：我为什么总是这样反应", d: "brood" },
-      { t: "我常常想：我是多么消极被动、对做任何事都提不起劲", d: "brood" },
-      { t: "我常常写下自己正在想的事情并加以分析", d: "reflect" },
-      { t: "我常常分析自己的性格，以便理解为什么感到压抑", d: "reflect" },
-      { t: "我常常分析最近发生的事，以便理解自己为什么难受", d: "reflect" },
-      { t: "我常常思考现状，希望它有所好转", d: "reflect" },
-      { t: "我常常想各种能让自己感觉好一些的办法", d: "reflect" }
+      { n: 1, t: "我究竟做了什么要遭如此报应", d: "brood" },
+      { n: 2, t: "分析新近发生的事情试图找到心情沮丧的原因", d: "reflect" },
+      { n: 3, t: "想到“我为什么总是有这种反应”", d: "brood" },
+      { n: 4, t: "一个人走开，思考自己为什么会有这种感觉", d: "reflect" },
+      { n: 5, t: "记录你自己的想法并做分析", d: "reflect" },
+      { n: 6, t: "回想新近的情境，希望情形已经好转", d: "brood" },
+      { n: 7, t: "想到“为什么我有这样问题而别人没有。”", d: "brood" },
+      { n: 8, t: "想到“我为什么不能把事情做得更好一点？”", d: "brood" },
+      { n: 9, t: "分析自己的性格试图找到沮丧的原因", d: "reflect" },
+      { n: 10, t: "独自去某个地方考虑自己的感受", d: "reflect" }
     ],
-    bands: [
-      { max: 8, label: "忧思偏低", tip: "偶尔绕圈，正常。把“绕圈”这件事说出来就够了。" },
-      { max: 13, label: "有明显绕圈倾向", tip: "重点练“打断”那一栏，一周内做满 5 次。" },
-      { max: 20, label: "忧思占主导", tip: "这通常不只是“意志力”问题，建议同时找学校心理老师或做专业评估。" }
+    dims: {
+      brood: {
+        label: "消极沉思", en: "Brooding", items: "第 1、3、6、7、8 题", range: "5–20 分",
+        expl: "反复拿“事情为什么会这样”“我怎么这么差”来追问自己，注意力停在已经发生的负面事件和消极感受上，容易越陷进自责和纠结。"
+      },
+      reflect: {
+        label: "反省深思", en: "Reflection", items: "第 2、4、5、9、10 题", range: "5–20 分",
+        expl: "带着分析的目的去回想：试着弄清楚自己为什么难受、性格在其中起了什么作用。它更接近主动的自我分析，但并不等于“积极思考”，也不保证带来好心情。"
+      }
+    },
+    totalLabel: "RRS10 总分",
+    totalRange: "10–40 分",
+    hint: "分数越高，通常表示相应的反刍反应倾向越明显，但不代表心理疾病或严重程度等级。",
+    note: "本测评用于帮助用户了解自身的反刍思维倾向，仅供心理健康教育和自我了解，不作为心理疾病的诊断依据。",
+    credit: "量表来源：Treynor et al.（2003），中文版参考 Lei et al.（2017）及 He et al.（2021）。",
+    start: "开始自测",
+    again: "重新自测",
+    next: "继续探索"
+  },
+
+  /* ============ 第二环节：反刍思维识别互动（教育性情境题，非标准化测验） ============ */
+  identify: {
+    kicker: "第二环节 · 反刍思维识别互动",
+    title: "你的大脑正在怎样思考？",
+    lead: "并不是所有的“想太多”都一样。",
+    intro: [
+      "有时候，我们困在已经发生的事情里；有时候，我们担心尚未发生的事情；还有时候，思考能够帮助我们找到解决问题的方法。",
+      "一起来看看，你能识别这些不同的思维方式吗？"
     ],
-    bandNote: "分级只看忧思那一半（5–20 分）：研究里与抑郁症状更稳定相关的是忧思，不是反省。反省高不等于有病，所以总分只作参考。",
-    credit: "条目取自 Nolen-Hoeksema & Morrow (1991) 的 RRS 短形式条目池，二因子结构（忧思 brooding / 反省 reflection）来自 Treynor, Gonzalez & Nolen-Hoeksema (2003, Cognitive Therapy and Research)，中文措辞参考韩秀、杨宏飞 (2009, 中国临床心理学杂志 17(5):550-551) 的中文修订版。",
-    disclaimer: "这不是诊断。它是让你看清“我在做哪种想”的教学镜子：忧思那一半越高越值得练打断；反省那一半高不一定是坏事，它更接近主动分析。分数只存在本机，不上传。"
+    concepts: [
+      { k: "A", name: "反刍思维", en: "Rumination", short: "困在过去，反复纠结。", def: "反复关注已经发生的负面事件、消极情绪及其原因或后果，容易陷入自责和纠结。" },
+      { k: "B", name: "担忧", en: "Worry", short: "面向未来，反复设想不好的结果。", def: "反复思考未来可能发生的不利情况，通常伴随不确定感和焦虑。" },
+      { k: "C", name: "建设性反思", en: "Constructive Reflection", short: "具体分析，尝试寻找下一步行动。", def: "具体分析问题，尝试理解事件并寻找可行的解决办法。" }
+    ],
+    note: "以上是为了方便学习而做的简化说明，三种思维方式在现实生活中可能存在重叠。",
+    note2: "本环节属于心理健康教育互动练习，不是标准化心理测评。",
+    options: [
+      { k: "A", label: "反刍思维" }, { k: "B", label: "担忧" }, { k: "C", label: "建设性反思" }
+    ],
+    questions: [
+      {
+        scene: "考试失利",
+        text: "小A这次考试没有考好。接下来的几天，他总是想着：“我怎么这么笨？为什么我总是犯这种错误？”即使已经无法改变考试结果，他仍然反复自责。",
+        ans: "A",
+        why: "小A反复回想已经发生的失败，并陷入消极的自我评价，没有进一步寻找解决方法。"
+      },
+      {
+        scene: "未来升学",
+        text: "小B最近开始考虑大学申请，总是担心：“万一申请失败怎么办？万一所有学校都不录取我怎么办？”这些事情还没有发生，但她已经反复想象最坏的结果。",
+        ans: "B",
+        why: "小B主要关注未来可能出现的负面结果，体现了担忧的典型特点。"
+      },
+      {
+        scene: "朋友之间的矛盾",
+        text: "小C和朋友发生了争执。冷静下来后，她回顾了事情的经过，发现自己可能误解了对方的意思，于是决定第二天找朋友沟通。",
+        ans: "C",
+        why: "小C不仅回顾了问题，还进行了具体分析，并形成了可以采取的行动。"
+      },
+      {
+        scene: "他人的评价",
+        text: "小D在课堂发言后听到同学的一句批评。回家后，他不断想着：“大家是不是都觉得我很差？我怎么总是这么丢人？”这个想法在脑海里反复出现，让他越来越难受。",
+        ans: "A",
+        why: "小D持续围绕过去的负面评价进行自我否定，属于典型的反刍式思考。"
+      },
+      {
+        scene: "期末考试",
+        text: "距离期末考试还有两周，小E却经常想着：“如果考试的时候突然忘记知识怎么办？如果成绩退步，老师和家长会不会失望？”",
+        ans: "B",
+        why: "小E反复设想尚未发生的消极结果，更接近对未来的担忧。"
+      }
+    ],
+    start: "开始挑战",
+    next: "下一题",
+    finish: "查看结果",
+    again: "重新挑战",
+    learn: "学习应对方法",
+    doneTitle: "挑战完成！",
+    summary: [
+      { k: "A", name: "反刍思维", text: "反复纠结过去的负面经历。" },
+      { k: "B", name: "担忧", text: "反复担心未来的不确定结果。" },
+      { k: "C", name: "建设性反思", text: "分析具体问题，寻找可行行动。" }
+    ],
+    tip: "每个人都可能经历这些思维过程。重要的不是完全不去想，而是逐渐学会识别它们。",
+    devNote: "题目为根据心理学理论自行设计的教育性案例，并非直接摘自文献中的标准化测验；答题正确率只反映本次练习表现，不用于诊断个人心理状况，也不直接作为干预有效性的证据。",
+    refs: [
+      { t: "Smith, J. M., & Alloy, L. B. (2009). A roadmap to rumination: A review of the definition, assessment, and conceptualization of this multifaceted construct. Clinical Psychology Review, 29(2), 116–128.", u: "https://doi.org/10.1016/j.cpr.2008.10.003", w: "作为反刍思维概念及理论特征的主要参考，支持情境题中对重复性消极思考的识别。" },
+      { t: "Watkins, E. R. (2008). Constructive and unconstructive repetitive thought. Psychological Bulletin, 134(2), 163–206.", u: "https://doi.org/10.1037/0033-2909.134.2.163", w: "作为区分建设性与非建设性重复思考的理论依据，强调思考的具体程度、情境及其潜在结果。" },
+      { t: "Ehring, T., & Watkins, E. R. (2008). Repetitive negative thinking as a transdiagnostic process. International Journal of Cognitive Therapy, 1(3), 192–205.", u: "https://doi.org/10.1521/ijct.2008.1.3.192", w: "帮助理解反刍与担忧的共同特点及两者之间的联系。" }
+    ]
+  },
+
+  /* ============ 第三环节：5-4-3-2-1 感官接地练习 ============ */
+  ground: {
+    kicker: "第三环节 · 5-4-3-2-1 感官接地练习",
+    title: "让大脑休息一下！",
+    intro: [
+      "当思绪停不下来时，我们可以试着把注意力带回此时此刻。",
+      "接下来，通过五种感官重新感受周围的世界。即使现在心情不错，也可以一起来体验！"
+    ],
+    start: "开始练习",
+    steps: [
+      { key: "see", ord: "第一步", n: 5, icon: "👀", title: "5样看到的东西", ask: "观察周围，找出5样你能看到的东西。", hint: "例如书本、窗户、桌子……" },
+      { key: "touch", ord: "第二步", n: 4, icon: "✋", title: "4种触觉感受", ask: "留意4种你能感受到的触觉。", hint: "例如衣服的柔软、椅子的支撑感、双脚接触地面的感觉……" },
+      { key: "hear", ord: "第三步", n: 3, icon: "👂", title: "3种听到的声音", ask: "仔细听，找出3种你能听到的声音。", hint: "例如空调声、脚步声、窗外的声音……" },
+      { key: "smell", ord: "第四步", n: 2, icon: "🌸", title: "2种闻到的气味", ask: "留意2种你能闻到的气味。如果没有明显气味，也可以回想熟悉的气味。", hint: "例如咖啡香、洗衣液的味道……" },
+      { key: "taste", ord: "第五步", n: 1, icon: "🍵", title: "1种尝到的味道", ask: "注意口中的一种味道，也可以喝一口水，感受它的味道。", hint: "例如水、茶或口中残留的味道……" }
+    ],
+    optional: "填写自愿，不强制完成；不写也可以直接点下一步。",
+    next: "下一步",
+    prev: "← 上一步",
+    cardTitle: "我的54321感官记录卡",
+    cardEmpty: "（留空）",
+    fbTitle: "练习完成！",
+    fbQ: "你觉得这个方法在自己感到压力或反复思考时，可能有多大帮助？",
+    fbLow: "0分＝完全没有帮助",
+    fbHigh: "10分＝非常有帮助",
+    fbBtn: "完成体验",
+    ref: "NHS inform. Grounding exercises.",
+    refUrl: "https://www.nhsinform.scot/healthy-living/mental-wellbeing/breathing-and-relaxation-exercises/grounding-exercises",
+    disclaimer: "本环节用于心理健康教育和自我调节练习，不作为临床治疗方法。"
+  },
+
+  /* ============ 第四环节：思维与情绪记录及体验反馈 ============ */
+  record: {
+    kicker: "第四环节 · 思维与情绪记录及体验反馈",
+    title: "给思绪一个停靠的地方。",
+    intro: "有时候，把脑海中的想法写下来，能够帮助我们更清楚地认识自己的情绪。无论今天心情如何，都可以在这里留下属于自己的记录。",
+    moodTitle: "思维与情绪记录",
+    moodQ1: "① 今天的心情怎么样？",
+    moodLow: "0分＝非常低落",
+    moodHigh: "10分＝非常愉快",
+    moodQ2: "② 最近有什么事情让你印象深刻，或者反复思考？",
+    moodQ3: "③ 这件事让你产生了哪些想法和情绪？",
+    moodQ4: "④ 你想尝试怎样应对或调整？",
+    moodQ4ph: "例如：尝试54321感官接地法、与朋友交流、采取具体行动等。",
+    optional: "选填",
+    save: "保存这条记录",
+    saved: "已保存到「个人记录」",
+    viewRecords: "按日期查看或删除 →",
+    fbTitle: "体验反馈",
+    fbSub: "采用1–5分量表，每题选择一个分数。",
+    fbItems: [
+      { key: "helpful", q: "① 你觉得网站的内容和功能对自己有帮助吗？", low: "1＝完全没有帮助", high: "5＝非常有帮助" },
+      { key: "easy", q: "② 你觉得网站操作起来方便吗？", low: "1＝非常不方便", high: "5＝非常方便" },
+      { key: "reuse", q: "③ 未来有需要时，你愿意再次使用这个网站吗？", low: "1＝完全不愿意", high: "5＝非常愿意" }
+    ],
+    fbQ4: "④ 你对网站还有什么建议？",
+    fbSubmit: "提交反馈",
+    fbSkip: "先不填反馈，直接结束探索 →",
+    fbNeed: "还有 ",
+    fbSaved: "反馈已保存",
+    endTitle: "今天的探索完成啦！",
+    endText: "感谢你的参与。希望你能慢慢找到适合自己的方式，与那些反复出现的想法相处。",
+    endBtn: "完成探索",
+    privacy: "个人记录不公开、不默认上传后台；体验反馈与个人记录分开保存，都只存在这台设备。"
   },
 
   /* ============ 日志分流词表（真实跑的规则） ============ */
@@ -254,8 +407,12 @@ window.RUMI_DATA = {
   sources: [
     { t: "Nolen-Hoeksema, S. (1991). Responses to depression and its effects on the duration of depressive episodes. J Abnorm Psychol, 100(4), 569-582.", u: "https://doi.org/10.1037/0021-843X.100.4.569", w: "反应风格理论的起点：反刍延长抑郁发作。" },
     { t: "Nolen-Hoeksema, S., Wisco, B. E., & Lyubomirsky, S. (2008). Rethinking rumination. Perspectives on Psychological Science, 3(5), 400-424.", u: "https://doi.org/10.1111/j.1745-6924.2008.00088.x", w: "反刍分 adaptive/blinking 与 maladaptive 的综合评论。" },
-    { t: "Treynor, W., Gonzalez, R., & Nolen-Hoeksema, S. (2003). Rumination reconsidered: A psychometric analysis. Cogn Ther Res, 27(3), 247-259.", u: "https://doi.org/10.1023/A:1025478818180", w: "把 RRS 精简成 10 题两因子：忧思与反省，自评卡的骨架。" },
-    { t: "韩秀、杨宏飞 (2009). Nolen-Hoeksema 反刍思维量表在中国的试用. 中国临床心理学杂志, 17(5), 550-551+549.", u: "https://xueshu.baidu.com/usercenter/paper/show?paperid=1m6n0000tn5w06d0fp2u08k0h2661165", w: "中文修订版 22 条目，α=0.91；本自评的中文措辞来源。" },
+    { t: "Treynor, W., Gonzalez, R., & Nolen-Hoeksema, S. (2003). Rumination reconsidered: A psychometric analysis. Cogn Ther Res, 27(3), 247-259.", u: "https://doi.org/10.1023/A:1025478818180", w: "把 RRS 精简成 10 题两因子（消极沉思 / 反省深思），第一环节自测的骨架；中文版参考 Lei et al. (2017) 及 He et al. (2021)，具体条目按老师提供的量表原文。" },
+    { t: "Smith, J. M., & Alloy, L. B. (2009). A roadmap to rumination: A review of the definition, assessment, and conceptualization of this multifaceted construct. Clinical Psychology Review, 29(2), 116–128.", u: "https://doi.org/10.1016/j.cpr.2008.10.003", w: "第二环节的参考：反刍思维概念及理论特征，支持情境题中对重复性消极思考的识别。" },
+    { t: "Watkins, E. R. (2008). Constructive and unconstructive repetitive thought. Psychological Bulletin, 134(2), 163–206.", u: "https://doi.org/10.1037/0033-2909.134.2.163", w: "第二环节的参考：区分建设性与非建设性重复思考，强调思考的具体程度、情境及其潜在结果。" },
+    { t: "Ehring, T., & Watkins, E. R. (2008). Repetitive negative thinking as a transdiagnostic process. International Journal of Cognitive Therapy, 1(3), 192–205.", u: "https://doi.org/10.1521/ijct.2008.1.3.192", w: "第二环节的补充参考：帮助理解反刍与担忧的共同特点及两者之间的联系。" },
+    { t: "NHS inform. Grounding exercises.", u: "https://www.nhsinform.scot/healthy-living/mental-wellbeing/breathing-and-relaxation-exercises/grounding-exercises", w: "第三环节 5-4-3-2-1 感官接地练习的参考来源；用于心理健康教育和自我调节练习，不作为临床治疗方法。" },
+    { t: "韩秀、杨宏飞 (2009). Nolen-Hoeksema 反刍思维量表在中国的试用. 中国临床心理学杂志, 17(5), 550-551+549.", u: "https://xueshu.baidu.com/usercenter/paper/show?paperid=1m6n0000tn5w06d0fp2u08k0h2661165", w: "RRS 中文修订的早期工作（22 条目，α=0.91），作为中文量表背景参考；本自测的 10 题措辞按老师提供的量表原文。" },
     { t: "Rood, L., Roelofs, J., Bögels, S. M., Haugan, A., & van Oost, R. (2009). The influence of emotion-focused rumination and distraction on depressive symptoms in non-clinical youth: A meta-analytic review. Clin Psychol Rev, 29(7), 607-616.", u: "https://doi.org/10.1016/j.cpr.2009.08.001", w: "儿童青少年里情绪聚焦反刍与抑郁症状、分心的元分析。" },
     { t: "Muris, P., Fokke, M., & Kwik, D. (2009). The ruminative response style in adolescents: An examination of its specific link to symptoms of depression. Cogn Ther Res, 33(1), 21-32.", u: "https://doi.org/10.1007/s10615-008-0141-8", w: "反刍与抑郁症状的关联并非只靠负性情绪效应。" },
     { t: "Burwell, R. A., & Shirk, S. R. (2007). Subtypes of rumination in adolescence: Associations between brooding, reflection, depressive symptoms, and coping. J Clin Child Adolesc Psychol, 36(1), 56-65.", u: "https://doi.org/10.1080/15374410709333319", w: "青少年里忧思更毒、反省更中性，是这张卡“不反对思考”的依据。" },
@@ -271,7 +428,7 @@ window.RUMI_DATA = {
   ],
 
   limits: [
-    "本工具是自我调节的辅助镜，不是诊断、不是治疗、不是治疗师。它有“做不到”的边界：如果反刍伴随长期失眠、自伤念头、成绩与人际断崖式下滑，需要专业评估。",
+    "本工具是自我调节与心理健康教育的辅助，不是诊断、不是治疗、不是治疗师。四个探索环节（RRS-10 自测、识别练习、54321 感官接地、记录与反馈）不作为临床评估依据，也不直接作为干预有效性的证据。如果反刍伴随长期失眠、自伤念头、成绩与人际断崖式下滑，需要专业评估。",
     "工具卡里的动作来自有证据的干预路线（RFCBT、行为激活、自我抽离、短时正念），但把它们做成一张卡片并不代表等效于 8 次正式治疗。",
     "“陪练”有两种：AI 模式（DeepSeek / 豆包）会把你的话发给所选大模型生成回复，它不是真人、不是治疗师，也可能说错；本地流程只是预设脚本，不联网、不理解你。",
     "短时自我报告受当晚状态影响很大，趋势比单点更可信。"

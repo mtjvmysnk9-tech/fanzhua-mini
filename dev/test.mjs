@@ -307,5 +307,45 @@ console.log("60 秒重启（内容与称号是纯函数，不需要浏览器）"
   ok("称号带 name/note 可直接渲染", all.length === 4 && all.every(x => x.name && x.note));
 }
 
+console.log("四环节内容与计分（纯函数 + 原文核对）");
+{
+  if (!globalThis.RUMI_DATA) { globalThis.window = globalThis; await import("../assets/js/data.js"); await import("../assets/js/engine.js"); }
+  const D = globalThis.RUMI_DATA, E = globalThis.RUMI_ENGINE;
+
+  const sc = D.scale;
+  ok("RRS-10 是 10 题且名称为「冗思反应量表」", sc.items.length === 10 && sc.name === "冗思反应量表");
+  ok("选项措辞是 从来没有/有时/经常/总是发生", sc.options.map(o => o.v + o.label).join("|") === "1从来没有|2有时|3经常|4总是发生");
+  ok("消极沉思 = 第 1、3、6、7、8 题", sc.items.map((x, i) => x.d === "brood" ? i : -1).filter(i => i >= 0).join(",") === "0,2,5,6,7");
+  ok("反省深思 = 第 2、4、5、9、10 题", sc.items.map((x, i) => x.d === "reflect" ? i : -1).filter(i => i >= 0).join(",") === "1,3,4,8,9");
+  ok("题目措辞逐条对原文（抽样第1、6、8、10题）", sc.items[0].t === "我究竟做了什么要遭如此报应" && sc.items[5].t === "回想新近的情境，希望情形已经好转" && sc.items[7].t === "想到“我为什么不能把事情做得更好一点？”" && sc.items[9].t === "独自去某个地方考虑自己的感受");
+  ok("指导语与提醒语原文在", sc.intro[0].startsWith("人们在感到忧伤时会去想或者去做许多不同的事情。") && sc.intro[2] === "请记住依据你通常的做法作答，而不是想当然自己会怎样做。");
+  ok("不设轻度/中度/重度分档", !("bands" in sc) && !("bandNote" in sc) && !JSON.stringify(sc).includes("轻度") && !JSON.stringify(sc).includes("重度"));
+  ok("结果页提示与测评说明原文在", sc.hint === "分数越高，通常表示相应的反刍反应倾向越明显，但不代表心理疾病或严重程度等级。" && sc.note.includes("不作为心理疾病的诊断依据") && sc.credit.includes("Treynor et al.（2003）"));
+
+  ok("全选 1 分 → 5 / 5 / 10", JSON.stringify(E.rrsScore([1,1,1,1,1,1,1,1,1,1])) === JSON.stringify({ brood: 5, reflect: 5, total: 10 }));
+  ok("全选 4 分 → 20 / 20 / 40", JSON.stringify(E.rrsScore([4,4,4,4,4,4,4,4,4,4])) === JSON.stringify({ brood: 20, reflect: 20, total: 40 }));
+  const mixed = E.rrsScore([4,1,4,1,1,4,4,4,1,1]);
+  ok("混合作答按维度分别求和", mixed && mixed.brood === 20 && mixed.reflect === 5 && mixed.total === 25, JSON.stringify(mixed));
+  ok("缺题 / 越界 / 非整数 → null", E.rrsScore([1,2,3]) === null && E.rrsScore([5,1,1,1,1,1,1,1,1,1]) === null && E.rrsScore([1.5,1,1,1,1,1,1,1,1,1]) === null && E.rrsScore(null) === null);
+
+  const id = D.identify;
+  ok("识别互动 5 道题，答案依次 A B C A B", id.questions.length === 5 && id.questions.map(q => q.ans).join("") === "ABCAB");
+  ok("三道选项统一 A/B/C 措辞", id.options.map(o => o.k + o.label).join("|") === "A反刍思维|B担忧|C建设性反思");
+  ok("5 道题的情境与解析都在", id.questions.map(q => q.scene).join("|") === "考试失利|未来升学|朋友之间的矛盾|他人的评价|期末考试" && id.questions.every(q => q.text.length > 25 && q.why.length > 10));
+  ok("答对 5 题 / 全错 / 部分对", E.identifyScore(["A","B","C","A","B"]).correct === 5 && E.identifyScore(["C","A","A","C","C"]).correct === 0 && E.identifyScore(["A","B","C","A","A"]).correct === 4);
+  ok("完成页文案与提示语原文在", id.doneTitle === "挑战完成！" && id.tip === "每个人都可能经历这些思维过程。重要的不是完全不去想，而是逐渐学会识别它们。" && id.summary.length === 3);
+
+  const g = D.ground;
+  ok("54321 五步顺序与数量是 5→1", g.steps.map(s => s.key).join(",") === "see,touch,hear,smell,taste" && g.steps.map(s => s.n).join("") === "54321");
+  ok("五步都有图标与标题", g.steps.every(s => s.icon && s.title) && g.steps[0].title === "5样看到的东西" && g.steps[4].title === "1种尝到的味道");
+  ok("记录卡名与反馈滑条标签原文在", g.cardTitle === "我的54321感官记录卡" && g.fbTitle === "练习完成！" && g.fbLow === "0分＝完全没有帮助" && g.fbHigh === "10分＝非常有帮助" && g.fbBtn === "完成体验");
+  ok("接地练习带免责声明与 NHS 来源", g.disclaimer.includes("不作为临床治疗方法") && g.refUrl.includes("nhsinform.scot"));
+
+  const rc = D.record;
+  ok("体验反馈 3 个 1–5 分题 + 1 个选填建议", rc.fbItems.length === 3 && rc.fbItems.map(x => x.key).join(",") === "helpful,easy,reuse" && rc.fbQ4.includes("建议"));
+  ok("第四环节四问与结束页文案原文在", rc.moodQ1 === "① 今天的心情怎么样？" && rc.moodLow === "0分＝非常低落" && rc.moodHigh === "10分＝非常愉快" && rc.endTitle === "今天的探索完成啦！" && rc.endBtn === "完成探索");
+  ok("个人记录不公开、反馈分开保存的说明在", rc.privacy.includes("不公开") && rc.privacy.includes("体验反馈与个人记录分开保存"));
+}
+
 console.log(`\n${pass} 通过 · ${fail} 失败`);
 if (fail) Deno.exit(1);

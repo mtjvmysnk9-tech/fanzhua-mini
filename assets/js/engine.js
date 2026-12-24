@@ -154,6 +154,27 @@ window.RUMI_ENGINE = (function (D) {
     return { node: to, say: n.ask, hint: n.hint };
   }
 
+  /* RRS-10 计分：每题 1–4 分，10 题总分 10–40；消极沉思 5 题、反省深思 5 题，各 5–20。
+     任何一题没答或不在 1–4 范围就返回 null，不猜。 */
+  function rrsScore(answers) {
+    var brood = 0, reflect = 0;
+    for (var i = 0; i < D.scale.items.length; i++) {
+      var v = Number(answers && answers[i]);
+      if (!(v >= 1 && v <= 4) || v !== Math.floor(v)) return null;
+      if (D.scale.items[i].d === "brood") brood += v; else reflect += v;
+    }
+    return { brood: brood, reflect: reflect, total: brood + reflect };
+  }
+
+  /* 第二环节：只统计答对几题，不做任何“水平/等级”换算 */
+  function identifyScore(picks) {
+    var correct = 0;
+    D.identify.questions.forEach(function (q, i) {
+      if (picks && picks[i] === q.ans) correct++;
+    });
+    return { correct: correct, total: D.identify.questions.length };
+  }
+
   /* 重启称号：只按本机完成的次数算，没有任何服务端参与 */
   function resetBadges(resets) {
     var r = resets || {}, total = r.total || 0, by = r.byMode || {};
@@ -168,6 +189,7 @@ window.RUMI_ENGINE = (function (D) {
   return {
     esc: esc, classify: classify, isCrisis: isCrisis, levelBand: levelBand,
     dayKey: dayKey, lastNDays: lastNDays, suggest: suggest, coach: coach,
-    coachStep: coachStep, resetBadges: resetBadges, KIND_LABEL: KIND_LABEL, findWords: findWords
+    coachStep: coachStep, resetBadges: resetBadges, rrsScore: rrsScore,
+    identifyScore: identifyScore, KIND_LABEL: KIND_LABEL, findWords: findWords
   };
 })(window.RUMI_DATA);

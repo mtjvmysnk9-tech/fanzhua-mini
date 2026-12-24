@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>反刍打断 · 青少年越想越累的自我调节工具</title>
-<meta name="description" content="帮 12–18 岁识别并打断反刍思维：量强度、挑打断卡、写下来分流、一次一题的自评、可选 DeepSeek / 豆包 / 本地流程的陪练。数据默认只存在你自己的手机里。">
+<title>反刍打断 · “想太多”解药</title>
+<meta name="description" content="给 12–18 岁的反刍思维互动探索：冗思反应量表 RRS-10 自测、5 道情境识别练习、5-4-3-2-1 感官接地、思维与情绪记录及体验反馈；另有 8 张打断卡、60 秒重启、写下来分流与可选 DeepSeek / 豆包 / 本地流程的陪练。数据默认只存在你自己的手机里。">
 <meta name="theme-color" content="#C9AEA3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,7 +13,7 @@
 <link rel="icon" href="assets/icon/app-icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon/app-icon-512.png">
 <link rel="preload" as="image" href="assets/img/ocean-dusk.jpg">
-<link rel="stylesheet" href="assets/css/app.css?v=5">
+<link rel="stylesheet" href="assets/css/app.css?v=6">
 </head>
 <body>
 <div class="ocean" aria-hidden="true">
@@ -26,8 +26,8 @@
   <header class="topbar">
     <button class="back" id="back" type="button" aria-label="返回" hidden>‹</button>
     <div class="titles">
-      <h1 id="pageTitle">今天</h1>
-      <p id="pageSub">先量一下，再决定要不要接着想</p>
+      <h1 id="pageTitle">反刍打断</h1>
+      <p id="pageSub"></p>
     </div>
     <a class="sos" href="#/help" aria-label="求助入口">求助</a>
   </header>
@@ -35,9 +35,9 @@
   <main id="view" class="view" tabindex="-1"></main>
 
   <nav class="tabbar" id="tabbar">
-    <a href="#/today" data-tab="today"><span class="i">◎</span>今天</a>
+    <a href="#/" data-tab="explore"><span class="i">◎</span>探索</a>
     <a href="#/break" data-tab="break"><span class="i">◱</span>打断</a>
-    <a href="#/scale" data-tab="scale"><span class="i">▤</span>自评</a>
+    <a href="#/talk" data-tab="talk"><span class="i">✧</span>陪练</a>
     <a href="#/more" data-tab="more"><span class="i">⋯</span>我的</a>
   </nav>
 </div>
@@ -51,6 +51,6 @@
 <script src="assets/js/config.js"></script>
 <script src="assets/js/data.js"></script>
 <script src="assets/js/engine.js"></script>
-<script src="assets/js/app.js?v=5"></script>
+<script src="assets/js/app.js?v=6"></script>
 </body>
 </html>

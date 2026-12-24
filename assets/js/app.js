@@ -5,15 +5,28 @@
   /* ---------------- 存储 ---------------- */
   var K = D.storageKey;
   function blank() {
-    return { checks: [], breaks: [], journal: [], actions: [], writing: [], scale: null, coach: [], coachState: { node: "s1", done: false }, chat: [], chatModel: "", worry: { time: "19:30", list: "" }, nextCard: { fixed: "", mine: "", act: "" }, resets: { total: 0, byMode: {}, badges: [] }, device: "", upload: false };
+    return {
+      checks: [], breaks: [], journal: [], actions: [], writing: [], scale: null, coach: [], coachState: { node: "s1", done: false },
+      chat: [], chatModel: "", worry: { time: "19:30", list: "" }, nextCard: { fixed: "", mine: "", act: "" },
+      resets: { total: 0, byMode: {}, badges: [] }, device: "", upload: false,
+      journey: { step: 0, rrs: null, identify: null, doneAt: 0 },
+      groundCards: [], mood: [], feedback: []
+    };
+  }
+  // 旧版本存下来的数据缺新键时补默认值；嵌套对象（journey / resets / worry…）也补齐，不动已有值。
+  function fillDefaults(s, b) {
+    Object.keys(b).forEach(function (k) {
+      if (s[k] === undefined) { s[k] = b[k]; return; }
+      var bv = b[k], sv = s[k];
+      if (bv && typeof bv === "object" && !Array.isArray(bv) && sv && typeof sv === "object" && !Array.isArray(sv)) fillDefaults(sv, bv);
+    });
+    return s;
   }
   var S = (function () {
     try {
       var raw = localStorage.getItem(K);
       if (!raw) return blank();
-      var s = JSON.parse(raw), b = blank();
-      Object.keys(b).forEach(function (k) { if (s[k] === undefined) s[k] = b[k]; });
-      return s;
+      return fillDefaults(JSON.parse(raw), blank());
     } catch (e) { return blank(); }
   })();
   function save() {
@@ -100,10 +113,14 @@
   var view = $("#view"), pageTitle = $("#pageTitle"), pageSub = $("#pageSub"), backBtn = $("#back");
 
   var TITLES = {
-    today: ["今天", "此刻能做什么：量一量，然后选一个动作"],
+    explore: ["反刍打断", "反刍思维 · 互动探索"],
+    scale: ["反刍思维自测", "第一环节 · 冗思反应量表 RRS-10"],
+    identify: ["反刍思维识别", "第二环节 · 5 道情境判断题"],
+    ground: ["5-4-3-2-1 感官接地", "第三环节 · 把注意力带回此时此刻"],
+    record: ["记录与反馈", "第四环节 · 思维与情绪记录及体验反馈"],
+    records: ["个人记录", "按日期查看或删除，只存在这台设备"],
     break: ["打断", "停不下来时，挑一张现在就能做的卡"],
     journal: ["写下来分流", "看看这句是在绕圈，还是能变成一个动作"],
-    scale: ["自评", "10 道题，看清自己常做哪一种“想”"],
     reset: ["60 秒重启", "不用写字、不用出声，把注意力拉回现在"],
     what: ["反刍是什么", "30 秒读完，两个具体例子"],
     talk: ["陪练", "和 AI 说说，或只用本地流程"],
@@ -147,45 +164,23 @@
   document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !sheet.hidden) closeSheet(); });
 
   /* ---------------- 图表 ---------------- */
-  function last14() {
-    var days = E.lastNDays(14);
-    return {
-      days: days,
-      levels: days.map(function (d) {
-        var xs = S.checks.filter(function (c) { return c.day === d; });
-        return xs.length ? xs.reduce(function (a, c) { return a + c.level; }, 0) / xs.length : null;
-      }),
-      breaks: days.map(function (d) { return S.breaks.filter(function (b) { return E.dayKey(b.ts) === d; }).length; })
-    };
-  }
-  function spark(days, values, breaks) {
+  function spark(days, values, breaks, label) {
     var W = 320, H = 110, P = 10, n = days.length;
     var x = function (i) { return P + i * (W - 2 * P) / (n - 1); };
     var y = function (v) { return H - P - (v / 10) * (H - 2 * P); };
     var pts = [];
     values.forEach(function (v, i) { if (v !== null) pts.push({ cx: x(i), cy: y(v) }); });
     var barW = (W - 2 * P) / n * 0.55;
-    var bars = breaks.map(function (b, i) {
+    var bars = (breaks || []).map(function (b, i) {
       var h = Math.min(b, 4) / 4 * (H - 2 * P) * 0.45;
       return h > 0 ? '<rect class="barx" x="' + (x(i) - barW / 2).toFixed(1) + '" y="' + (H - P - h).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2"/>' : "";
     }).join("");
     var line = pts.length > 1 ? '<polyline class="line" points="' + pts.map(function (p) { return p.cx.toFixed(1) + "," + p.cy.toFixed(1); }).join(" ") + '"/>' : "";
     var dots = pts.map(function (p) { return '<circle class="dot" cx="' + p.cx.toFixed(1) + '" cy="' + p.cy.toFixed(1) + '" r="3.2"/>'; }).join("");
-    return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="最近 14 天：折线为每日反刍强度均值，柱子为每日打断次数">' +
+    return '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' +
+      E.esc(label || "最近 14 天：折线为每日反刍强度均值，柱子为每日打断次数") + '">' +
       bars + '<line class="axis" x1="' + P + '" y1="' + (H - P) + '" x2="' + (W - P) + '" y2="' + (H - P) + '"/>' +
       '<line class="axis" x1="' + P + '" y1="' + y(5) + '" x2="' + (W - P) + '" y2="' + y(5) + '" stroke-dasharray="3 4"/>' + line + dots + "</svg>";
-  }
-  function trendBlock() {
-    var g = last14();
-    var vals = g.levels.filter(function (v) { return v !== null; });
-    var brkTotal = g.breaks.reduce(function (a, b) { return a + b; }, 0);
-    var scored = S.breaks.filter(function (b) { return typeof b.after === "number"; });
-    var drop = scored.length ? (scored.reduce(function (a, b) { return a + (b.before - b.after); }, 0) / scored.length).toFixed(1) : "—";
-    if (!vals.length && !brkTotal) return '<div class="empty">还没有数据。打一次卡、用一次卡片，这里就有东西。</div>';
-    return spark(g.days, g.levels, g.breaks) +
-      '<div class="stats"><div class="stat"><b>' + (vals.length ? (vals.reduce(function (a, b) { return a + b; }, 0) / vals.length).toFixed(1) : "—") + "</b><span>两周平均强度</span></div>" +
-      '<div class="stat"><b>' + brkTotal + "</b><span>两周打断次数</span></div>" +
-      '<div class="stat"><b>' + drop + "</b><span>每次平均降(分)</span></div></div>";
   }
 
   /* ---------------- 全站匿名趋势（只读，来自同源 Function） ---------------- */
@@ -236,182 +231,635 @@
   }
 
   /* =========================================================
-     今天
+     探索：欢迎页 + 四个环节（自测 → 识别 → 54321 → 记录与反馈）
   ========================================================= */
-  var ACT_SUGGEST = [
-    { kind: "愉悦", t: "下楼走 10 分钟，不戴耳机" },
-    { kind: "愉悦", t: "放一首以前的歌，听完再干别的" },
-    { kind: "愉悦", t: "给一个朋友发条消息，只发一句" },
-    { kind: "成就", t: "把最烦的那件事做 10 分钟" },
-    { kind: "成就", t: "整理桌面 5 分钟" },
-    { kind: "成就", t: "重做昨天错的那道题的前两问" }
+  var STAGES = [
+    { id: "scale", n: 1, name: "自测", href: "#/scale" },
+    { id: "identify", n: 2, name: "识别", href: "#/identify" },
+    { id: "ground", n: 3, name: "54321", href: "#/ground" },
+    { id: "record", n: 4, name: "记录", href: "#/record" }
   ];
+  var STAGE_LINE = [
+    { name: "反刍思维自测", sub: "冗思反应量表 RRS-10 · 10 题一次一题", href: "#/scale" },
+    { name: "反刍思维识别", sub: "5 个校园情境 · 分清反刍、担忧与建设性反思", href: "#/identify" },
+    { name: "5-4-3-2-1 感官接地", sub: "五种感官把注意力带回此时此刻", href: "#/ground" },
+    { name: "思维与情绪记录 + 体验反馈", sub: "写下来，再告诉网站哪里可以更好", href: "#/record" }
+  ];
+  var STEP_NAME = ["", "第一环节 · 反刍思维自测", "第二环节 · 反刍思维识别互动", "第三环节 · 5-4-3-2-1 感官接地练习", "第四环节 · 思维与情绪记录及体验反馈"];
 
-  function vToday() {
-    var today = E.dayKey();
-    var checks = S.checks.filter(function (c) { return c.day === today; });
-    var last = checks[checks.length - 1];
-    var level = last ? last.level : 4;
-    var band = E.levelBand(level);
-    var chosen = last ? last.trigger : "";
+  function stageBar(cur) {
+    return '<nav class="stages" aria-label="探索进度">' + STAGES.map(function (s) {
+      var done = S.journey.step > s.n;
+      var cls = s.n === cur ? " on" : (done ? " done" : "");
+      return '<a class="stage' + cls + '" href="' + s.href + '"' + (s.n === cur ? ' aria-current="step"' : "") + ">" +
+        "<b>" + (done ? "✓" : s.n) + "</b><span>" + s.name + "</span></a>";
+    }).join("") + "</nav>";
+  }
+  function nextStageHref() {
+    var st = S.journey.step;
+    if (st === 2) return "#/identify";
+    if (st === 3) return "#/ground";
+    if (st === 4) return "#/record";
+    return "#/scale";
+  }
 
-    var now = new Date();
-    var hh = now.getHours();
-    var greet = hh < 6 ? "夜深了" : hh < 11 ? "早上好" : hh < 14 ? "中午好" : hh < 18 ? "下午好" : "晚上好";
-    var week = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][now.getDay()];
-
+  function vExplore() {
+    var st = S.journey.step, done = st >= 5;
     view.innerHTML =
-      '<section class="hero">' +
-      '<p class="hero-date">' + (now.getMonth() + 1) + " 月 " + now.getDate() + " 日 · " + week + "</p>" +
-      '<h2 class="hero-hello">' + greet + "</h2>" +
-      '<p class="hero-sub">先量一下，再决定要不要接着想</p>' +
-      '<button class="hero-hint" id="heroMore" type="button">往下看 <span aria-hidden="true">↓</span></button>' +
+      '<section class="hero hero-welcome">' +
+      '<div class="wheel-wrap"><button class="wheel" id="wheel" type="button" aria-label="点一下，暂停或继续旋转的念头圈">' +
+      '<span class="wheel-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>' +
+      '<span class="wheel-core">想</span></button>' +
+      '<p class="wheel-hint" id="wheelHint">轻点暂停，让它转慢一点</p></div>' +
+      '<p class="hero-date">反刍思维 · 互动探索</p>' +
+      '<h2 class="hero-title">“想太多”解药</h2>' +
+      '<p class="hero-lead">你有没有过这样的经历？</p>' +
+      '<p class="hero-desc">一件不开心的事已经过去，却还是忍不住反复回想；明明想停止纠结，大脑却好像停不下来。这种体验可能与心理学中的“反刍思维”有关。在这里，你可以了解自己的思维习惯，学习识别反刍思维，并尝试简单的心理调节方法。</p>' +
+      '<a class="btn hero-cta" href="' + nextStageHref() + '" id="startExplore">开始探索</a>' +
+      '<p class="hero-meta">' + (done ? "四个环节都完成了 · 可以随时再走一遍"
+        : st > 0 ? "上次停在" + STEP_NAME[st] + " · 点上面接着来"
+          : "4 个环节 · 全程不联网、不上传") + "</p>" +
       "</section>" +
-
-      '<section class="sec" id="nowSec">' +
-      '<h2 class="now-head"><span class="sp" aria-hidden="true">✧</span>现在可以</h2>' +
-      '<div class="now-row">' +
-      '<a class="tile sand" href="#/reset"><span class="tile-i"><span class="sosdot" aria-hidden="true"></span></span>' +
-      '<span class="tile-t">我脑子好乱</span><span class="tile-s">60 秒重启 · 不用写字，不用出声</span></a>' +
-      '<button class="tile" type="button" data-scroll="#lvCard"><span class="tile-i" aria-hidden="true">◎</span>' +
-      '<span class="tile-t">量一下强度</span><span class="tile-s">0–10，先看清再决定</span></button>' +
-      '<a class="tile" href="#/talk"><span class="tile-i" aria-hidden="true">✧</span>' +
-      '<span class="tile-t">和 AI 聊聊</span><span class="tile-s">DeepSeek · 豆包 · 本地流程</span></a>' +
-      "</div>" +
-      '<p class="now-first"><a href="#/what">第一次来？先看反刍是什么</a></p>' +
-      "</section>" +
-
-      '<section class="sec" id="lvCard"><div class="card pad-lg">' +
-      '<div class="row between"><div><span class="small muted">现在脑子里绕圈的强度</span>' +
-      '<div class="big" id="lvNum">' + level + '<span class="small" style="font-weight:400"> / 10</span></div>' +
-      '<span class="pill" id="lvPill">' + E.esc(band.label) + "</span></div>" +
-      '<div style="text-align:right"><span class="small muted">今天打卡</span><div class="big" id="todayCount">' + checks.length + "</div></div></div>" +
-      '<input class="slider" type="range" min="0" max="10" step="1" value="' + level + '" id="lv" aria-label="反刍强度 0 到 10">' +
-      '<div class="scalelabels"><span>0 很清醒</span><span>5 在绕</span><span>10 全被占住</span></div>' +
-      '<p class="small" id="lvTip" style="margin:10px 0 0">' + E.esc(band.tip) + "</p></div></section>" +
-
-      '<section class="sec"><h2>是什么在让你绕</h2><p class="hint">选一个就好，不用准。选完再写下面那句。</p>' +
-      '<div class="chips" id="trig">' + D.triggers.map(function (t) {
-        return '<span class="chip' + (t === chosen ? " on" : "") + '" data-t="' + E.esc(t) + '">' + E.esc(t) + "</span>";
+      '<section class="sec" id="stagesSec">' +
+      '<div class="row between"><h2>这趟探索会经过 4 个环节</h2>' +
+      (done || S.mood.length ? '<a class="small" href="#/records">我的记录 →</a>' : "") + "</div>" +
+      '<div class="list">' + STAGE_LINE.map(function (s, i) {
+        var sd = st > i + 1, cur = st === i + 1;
+        return '<a class="card item tap stage-row' + (sd ? " done" : cur ? " on" : "") + '" href="' + s.href + '"><div class="glyph' + (sd ? " b" : "") + '">' + (sd ? "✓" : i + 1) + "</div>" +
+          '<div class="grow"><h3>' + E.esc(s.name) + "</h3><p>" + E.esc(s.sub) + '</p></div><span class="chev">›</span></a>';
       }).join("") + "</div>" +
-      '<div class="card" style="margin-top:12px"><label class="f" for="said">这两分钟里，脑子里那句话是什么？</label>' +
-      '<textarea id="said" rows="3" placeholder="照原样写，包括你觉得最难听的那句。例：考砸了，我是不是就是不行，越想越停不下来"></textarea>' +
-      '<div id="saidOut" style="margin-top:10px"></div>' +
-      '<div class="btns" style="margin-top:12px"><button class="btn" id="saveCheck" type="button">存下这次打卡</button>' +
-      '<a class="btn ghost" href="#/talk">找陪练聊聊</a></div>' +
-      '<p class="tiny" style="margin:10px 0 0"><a href="#/journal">看全部记录 / 表达性书写 →</a></p></div></section>' +
+      '<p class="tiny" style="margin-top:10px">现在就很乱、不想做题？<a href="#/reset">先做一次 60 秒重启 →</a> 或去<a href="#/break">打断页</a>挑一张卡。</p>' +
+      "</section>";
 
-      '<section class="sec" id="suggestBox"></section>' +
-
-      '<section class="sec"><h2>今天的一件小事</h2><p class="hint">反刍的反面常常不是“想通”，是“做了点别的”。挑一个或自己写。</p>' +
-      '<div class="chips" id="actChip">' + ACT_SUGGEST.map(function (a, i) {
-        return '<span class="chip" data-i="' + i + '">' + E.esc(a.kind) + "：" + E.esc(a.t) + "</span>";
-      }).join("") + "</div>" +
-      '<div class="card" style="margin-top:12px"><div class="row between"><div class="grow">' +
-      '<strong id="actTxt" style="font-size:15px">还没选</strong><p class="tiny" id="actMeta"></p></div>' +
-      '<button class="btn sm" id="actSave" type="button">加上</button></div>' +
-      '<input type="text" id="actOwn" placeholder="或自己写一件，带动词和时间" style="margin-top:10px"></div>' +
-      '<div class="list" style="margin-top:10px" id="actList"></div></section>';
-
-    var lv = $("#lv"), said = $("#said");
-    $("#heroMore").addEventListener("click", function () { $("#nowSec").scrollIntoView({ behavior: "smooth", block: "start" }); });
-    $$(".tile[data-scroll]").forEach(function (t) {
-      t.addEventListener("click", function () {
-        var el = $(t.dataset.scroll);
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
+    var wheel = $("#wheel"), hint = $("#wheelHint"), paused = false;
+    wheel.addEventListener("click", function () {
+      paused = !paused;
+      wheel.classList.toggle("paused", paused);
+      hint.textContent = paused ? "停一下也好 · 再点一下继续转" : "轻点暂停，让它转慢一点";
     });
-    lv.addEventListener("input", function () {
-      var b = E.levelBand(+lv.value);
-      $("#lvNum").innerHTML = lv.value + '<span class="small" style="font-weight:400"> / 10</span>';
-      $("#lvPill").textContent = b.label;
-      $("#lvTip").textContent = b.tip;
-      renderSaid();
-    });
-    $("#trig").addEventListener("click", function (ev) {
-      var c = ev.target.closest(".chip"); if (!c) return;
-      $$("#trig .chip").forEach(function (x) { x.classList.remove("on"); });
-      c.classList.add("on"); chosen = c.dataset.t;
-    });
-
-    function renderSaid() {
-      var text = said.value;
-      var box = $("#saidOut"), sg = $("#suggestBox");
-      if (!text.trim()) { box.innerHTML = ""; sg.innerHTML = ""; return; }
-      var crisis = E.isCrisis(text);
-      if (crisis.length) {
-        box.innerHTML = '<span class="pill warn">我注意到这些词：' + crisis.map(E.esc).join("、") + "</span>";
-        sg.innerHTML = "<h2>这一段先交给人</h2>" + crisisHTML() +
-          '<p class="tiny" style="margin-top:8px">这一轮不给你卡片。这段文字只存在本机，没有发出去；拨号是你手机自己的动作。</p>';
-        return;
-      }
-      var c = E.classify(text);
-      var cls = c.kind === "repeat" ? "acc" : c.kind === "action" ? "" : "blue";
-      box.innerHTML = '<span class="pill ' + cls + '">' + E.KIND_LABEL[c.kind] + "</span> " +
-        '<span class="tiny">' + E.esc(c.reason) + "</span>" +
-        (c.repeat.length ? '<p class="tiny">重复标记：' + c.repeat.map(E.esc).join("、") + "</p>" : "") +
-        (c.action.length ? '<p class="tiny">行动标记：' + c.action.map(E.esc).join("、") + "</p>" : "");
-      var s = E.suggest(+lv.value, text);
-      sg.innerHTML = "<h2>现在最省力的两个动作</h2><div class=\"list\">" +
-        s.cards.map(function (id) { return cardItem(D.cards.filter(function (x) { return x.id === id; })[0]); }).join("") + "</div>";
-    }
-    said.addEventListener("input", renderSaid);
-    renderSaid();
-
-    $("#saveCheck").addEventListener("click", function () {
-      var text = said.value.trim();
-      S.checks.push({ ts: Date.now(), day: E.dayKey(), level: +lv.value, trigger: chosen || "", note: text, kind: text ? E.classify(text).kind : "" });
-      save();
-      // 命中危机词的这一条不上报，哪怕开关是开的。
-      if (!E.isCrisis(text).length) enqueue("check", { level: +lv.value });
-      $("#todayCount").textContent = S.checks.filter(function (c) { return c.day === E.dayKey(); }).length;
-      said.value = ""; renderSaid();
-      toast("已存下：强度 " + lv.value + "/10");
-    });
-
-    var picked = null;
-    $("#actChip").addEventListener("click", function (ev) {
-      var c = ev.target.closest(".chip"); if (!c) return;
-      $$("#actChip .chip").forEach(function (x) { x.classList.remove("on"); });
-      c.classList.add("on");
-      picked = { kind: ACT_SUGGEST[+c.dataset.i].kind, t: ACT_SUGGEST[+c.dataset.i].t };
-      $("#actTxt").textContent = picked.t;
-      $("#actMeta").textContent = picked.kind + " · 今天";
-    });
-    $("#actOwn").addEventListener("input", function () {
-      var v = $("#actOwn").value.trim();
-      if (!v) return;
-      picked = { kind: "自己写的", t: v };
-      $("#actTxt").textContent = v; $("#actMeta").textContent = "自己写的 · 今天";
-    });
-    $("#actSave").addEventListener("click", function () {
-      if (!picked) { toast("先挑一个，或在框里写一句"); return; }
-      S.actions.push({ id: Date.now(), day: E.dayKey(), kind: picked.kind, t: picked.t, done: false });
-      save(); picked = null;
-      $("#actOwn").value = "";
-      $$("#actChip .chip").forEach(function (x) { x.classList.remove("on"); });
-      $("#actTxt").textContent = "还没选"; $("#actMeta").textContent = "";
-      renderActions(); toast("加进今天了");
-    });
-    function renderActions() {
-      var list = S.actions.filter(function (a) { return a.day === E.dayKey(); }).reverse();
-      $("#actList").innerHTML = list.length ? list.map(function (a) {
-        return '<div class="card item tap" data-id="' + a.id + '"><div class="glyph' + (a.kind === "成就" ? " b" : a.done ? " b" : "") + '">' + (a.done ? "✓" : "·") + "</div>" +
-          '<div class="grow"><h3 style="' + (a.done ? "opacity:.55;text-decoration:line-through" : "") + '">' + E.esc(a.t) + "</h3>" +
-          '<p class="tiny">' + E.esc(a.kind) + (a.done ? " · 已完成" : " · 点一下算完成") + "</p></div></div>";
-      }).join("") : '<div class="empty">今天还没有小动作。强度高的日子，做成一件 5 分钟的事比想通一件事有用。</div>';
-    }
-    renderActions();
-    $("#actList").addEventListener("click", function (ev) {
-      var it = ev.target.closest(".item"); if (!it) return;
-      var a = S.actions.filter(function (x) { return String(x.id) === it.dataset.id; })[0];
-      if (!a) return;
-      a.done = !a.done; if (a.done) a.doneTs = Date.now();
-      save(); renderActions();
-    });
-
     clickHook = null;
   }
+
+  /* ---------------- 第一环节：RRS-10 自测 ---------------- */
+  function resHTML(r) {
+    var sc = D.scale, bd = sc.dims.brood, rf = sc.dims.reflect;
+    function dim(d, val, accent) {
+      return '<div class="row between"><span class="small"><b>' + E.esc(d.label) + "</b>（" + E.esc(d.en) + "）</span>" +
+        '<span class="small rrs-sc">' + val + " / 20</span></div>" +
+        '<div class="bar" style="margin-top:8px"><i style="width:' + (val / 20 * 100) + "%" + (accent ? ";background:var(--accent)" : "") + '"></i></div>' +
+        '<p class="tiny" style="margin:6px 0 0">' + E.esc(d.items) + " · " + E.esc(d.range) + "</p>" +
+        '<p class="small" style="margin:6px 0 0">' + E.esc(d.expl) + "</p>";
+    }
+    return '<div class="card pad-lg rrs">' +
+      '<div class="row between"><div><span class="small muted">' + E.esc(sc.totalLabel) + "</span>" +
+      '<div class="big">' + r.total + '<span class="tiny" style="font-weight:400"> / 40</span></div>' +
+      '<span class="tiny">总分范围 ' + E.esc(sc.totalRange) + "（每题 1–4 分，共 10 题）</span></div>" +
+      '<div style="text-align:right"><span class="tiny">' + new Date(r.ts).toLocaleDateString("zh-CN") + " 测<br>只存在本机</span></div></div>" +
+      '<div class="divider"></div>' + dim(bd, r.brood, true) +
+      '<div class="divider"></div>' + dim(rf, r.reflect, false) +
+      '<p class="why" style="margin-top:14px">' + E.esc(sc.hint) + "</p></div>";
+  }
+
+  function vScale() {
+    var sc = D.scale;
+    var st = { phase: "intro", idx: 0, ans: {}, locked: false, gen: 0 };
+
+    function drawIntro() {
+      var prev = S.journey.rrs;
+      view.innerHTML = stageBar(1) +
+        '<section class="sec"><div class="card pad-lg">' +
+        '<span class="pill">' + E.esc(sc.kicker) + " · " + E.esc(sc.en) + "</span>" +
+        '<h2 style="margin:10px 0 8px;font-size:21px">' + E.esc(sc.name) + "</h2>" +
+        sc.intro.map(function (p, i) {
+          return '<p class="' + (i === 0 ? "small" : "small muted") + '" style="margin:' + (i ? "8px 0 0" : "0") + '">' + E.esc(p) + "</p>";
+        }).join("") +
+        '<div class="row wrap" style="gap:6px;margin-top:12px">' + sc.options.map(function (o) {
+          return '<span class="pill gray">' + o.v + " 分 · " + E.esc(o.label) + "</span>";
+        }).join("") + "</div>" +
+        '<p class="tiny" style="margin:12px 0 0">共 ' + sc.items.length + " 题 · 一次只出一题，选完自动进入下一题 · 约 2 分钟</p>" +
+        '<button class="btn" id="qstart" type="button" style="margin-top:14px">' + E.esc(prev ? sc.again : sc.start) + "</button>" +
+        (prev ? '<div class="row between prev-rrs"><div><span class="tiny">上次结果</span><p class="small" style="margin:2px 0 0">RRS10 <b>' + prev.total + "</b> 分 · 消极沉思 <b>" + prev.brood + "</b> · 反省深思 <b>" + prev.reflect + "</b></p></div>" +
+          '<button class="btn sm soft" id="qprevres" type="button">看上次结果</button></div>' : "") +
+        "</div></section>" +
+        '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">测评说明</h2>' +
+        '<p class="small" style="margin:0">' + E.esc(sc.note) + "</p>" +
+        '<p class="ref">' + E.esc(sc.credit) + "</p></div></section>" +
+        '<p class="tiny" style="padding:0 2px;margin-top:-6px">不确定？先看 <a href="#/what">反刍是什么</a>，或跳过自测直接去 <a href="#/identify">第二环节</a>。</p>';
+      $("#qstart").addEventListener("click", start);
+      var pr = $("#qprevres");
+      if (pr) pr.addEventListener("click", function () { st.phase = "result"; drawResult(); window.scrollTo(0, 0); });
+    }
+
+    function start() {
+      st.phase = "quiz"; st.idx = 0; st.ans = {}; st.locked = false; st.gen++;
+      drawQuiz();
+      window.scrollTo(0, 0);
+    }
+
+    function drawQuiz() {
+      var n = sc.items.length, i = st.idx, it = sc.items[i], picked = st.ans[i];
+      view.innerHTML = stageBar(1) +
+        '<section class="sec quiz">' +
+        '<div class="row between"><span class="small muted">第 ' + (i + 1) + " / " + n + " 题</span>" +
+        '<button class="btn sm ghost" id="qquit" type="button">退出</button></div>' +
+        '<div class="bar"><i style="width:' + ((i + 1) / n * 100) + '%"></i></div>' +
+        '<div class="card pad-lg quiz-card" id="qcard">' +
+        '<p class="quiz-stem">请记住依据你通常的做法作答，而不是想当然自己会怎样做。</p>' +
+        '<h2 class="quiz-q">' + it.n + "．" + E.esc(it.t) + "</h2>" +
+        '<div class="quiz-opts">' + sc.options.map(function (o) {
+          return '<button class="qopt' + (picked === o.v ? " on" : "") + '" type="button" data-v="' + o.v + '">' +
+            '<b aria-hidden="true">' + o.v + "</b><span>" + E.esc(o.label) + '</span><em class="qopt-p">' + o.v + " 分</em></button>";
+        }).join("") + "</div></div>" +
+        '<div class="row between quiz-foot">' +
+        (i > 0 ? '<button class="btn sm ghost" id="qprev" type="button">← 上一题</button>' : "<span></span>") +
+        '<span class="tiny">选完自动进入下一题</span></div>' +
+        "</section>";
+
+      $("#qquit").addEventListener("click", function () {
+        st.gen++; st.locked = false; st.phase = "intro"; drawIntro(); window.scrollTo(0, 0);
+      });
+      var prev = $("#qprev");
+      if (prev) prev.addEventListener("click", function () {
+        if (st.idx > 0) { st.gen++; st.locked = false; st.idx--; drawQuiz(); window.scrollTo(0, 0); }
+      });
+      $$(".qopt").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (st.locked) return;
+          st.locked = true;
+          st.ans[st.idx] = +b.dataset.v;
+          $$(".qopt").forEach(function (x) { x.classList.remove("on"); });
+          b.classList.add("on");
+          var g = st.gen;
+          later(260, function () {
+            if (g !== st.gen || !$("#qcard")) return;
+            st.locked = false;
+            if (st.idx >= sc.items.length - 1) {
+              finish();
+              st.phase = "result";
+              drawResult();
+            } else {
+              st.idx++;
+              drawQuiz();
+            }
+            window.scrollTo(0, 0);
+          });
+        });
+      });
+    }
+
+    function finish() {
+      var r = E.rrsScore(st.ans);
+      if (!r) return;
+      S.journey.rrs = { ts: Date.now(), answers: st.ans, brood: r.brood, reflect: r.reflect, total: r.total };
+      if (S.journey.step < 2) S.journey.step = 2;
+      save();
+    }
+
+    function drawResult() {
+      var r = S.journey.rrs;
+      view.innerHTML = stageBar(1) +
+        '<section class="sec"><p class="small muted" style="margin:0 0 8px">10 题做完了。下面是你的结果。</p>' + resHTML(r) + "</section>" +
+        '<div class="btns" style="margin-bottom:12px"><a class="btn" href="#/identify">' + E.esc(sc.next) + '</a><button class="btn ghost" id="qagain" type="button">' + E.esc(sc.again) + "</button></div>" +
+        '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">测评说明</h2>' +
+        '<p class="small" style="margin:0">' + E.esc(sc.note) + "</p>" +
+        '<p class="ref">' + E.esc(sc.credit) + "</p></div></section>" +
+        '<p class="tiny" style="padding:0 2px;margin-top:-6px">结果只存在这台设备，不上传；不满意可以随时重测。</p>';
+      $("#qagain").addEventListener("click", start);
+    }
+
+    drawIntro();
+    clickHook = null;
+  }
+
+  /* ---------------- 第二环节：反刍思维识别互动 ---------------- */
+  function vIdentify() {
+    var id = D.identify;
+    var st = { phase: "intro", idx: 0, picks: {}, locked: false };
+
+    function drawIntro() {
+      var prev = S.journey.identify;
+      view.innerHTML = stageBar(2) +
+        '<section class="sec"><div class="card pad-lg">' +
+        '<span class="pill">' + E.esc(id.kicker) + "</span>" +
+        '<h2 class="hero-q">' + E.esc(id.title) + "</h2>" +
+        '<p class="small" style="margin:0 0 6px"><b>' + E.esc(id.lead) + "</b></p>" +
+        id.intro.map(function (p) { return '<p class="small muted" style="margin:0 0 6px">' + E.esc(p) + "</p>"; }).join("") +
+        "</div></section>" +
+        '<section class="sec"><h2>三个概念</h2><div class="list">' + id.concepts.map(function (c) {
+          return '<div class="card concept"><span class="ckey">' + c.k + "</span>" +
+            '<div class="grow"><h3>' + E.esc(c.name) + ' <span class="tiny">' + E.esc(c.en) + "</span></h3>" +
+            '<p class="small concept-short" style="margin:3px 0 0">' + E.esc(c.short) + "</p>" +
+            '<p class="tiny" style="margin-top:4px">' + E.esc(c.def) + "</p></div></div>";
+        }).join("") + "</div>" +
+        '<p class="tiny" style="margin:10px 2px 0;font-style:italic">注：' + E.esc(id.note) + "</p>" +
+        '<p class="tiny" style="margin:4px 2px 0">' + E.esc(id.note2) + "</p></section>" +
+        '<section class="sec"><div class="card"><p class="small" style="margin:0">共 ' + id.questions.length + " 道情境题，每次展示 1 道；点选项后会立刻显示正确答案和简短解析。</p>" +
+        '<button class="btn" id="istart" type="button" style="margin-top:12px">' + E.esc(id.start) + "</button>" +
+        (prev ? '<p class="tiny" style="margin:10px 0 0;text-align:center">上次挑战：答对 ' + prev.correct + " / " + prev.total + " 题</p>" : "") +
+        "</div></section>";
+      $("#istart").addEventListener("click", start);
+    }
+
+    function start() {
+      st.phase = "quiz"; st.idx = 0; st.picks = {}; st.locked = false;
+      drawQuiz();
+      window.scrollTo(0, 0);
+    }
+
+    function feedbackHTML(q, pick, right) {
+      var ok = pick === q.ans;
+      var mine = id.options.filter(function (o) { return o.k === pick; })[0] || { k: pick, label: "" };
+      return '<div class="feedback ' + (ok ? "ok" : "no") + '">' +
+        '<div class="fb-head">' + (ok ? "✓ 答对了" : "✕ 这题你选的是 " + mine.k + ". " + E.esc(mine.label)) + "</div>" +
+        '<p class="small" style="margin:6px 0 0"><b>正确答案：' + right.k + ". " + E.esc(right.label) + "</b></p>" +
+        '<p class="small" style="margin:4px 0 0">解析：' + E.esc(q.why) + "</p></div>";
+    }
+
+    function drawQuiz() {
+      var n = id.questions.length, i = st.idx, q = id.questions[i];
+      var pick = st.picks[i] || null;
+      var right = id.options.filter(function (o) { return o.k === q.ans; })[0];
+      view.innerHTML = stageBar(2) +
+        '<section class="sec quiz">' +
+        '<div class="row between"><span class="small muted">第 ' + (i + 1) + " 题 / 共 " + n + " 题</span>" +
+        '<button class="btn sm ghost" id="iquit" type="button">退出</button></div>' +
+        '<div class="bar"><i style="width:' + ((i + 1) / n * 100) + '%"></i></div>' +
+        '<div class="card pad-lg quiz-card" id="icard">' +
+        '<span class="pill gray">第' + (i + 1) + "题｜" + E.esc(q.scene) + "</span>" +
+        '<p class="quiz-scene">' + E.esc(q.text) + "</p>" +
+        '<div class="quiz-opts">' + id.options.map(function (o) {
+          var cls = "qopt";
+          if (pick) {
+            if (o.k === q.ans) cls += " right";
+            else if (o.k === pick) cls += " wrong";
+          }
+          return '<button class="' + cls + '" type="button" data-k="' + o.k + '"' + (pick ? " disabled" : "") + ">" +
+            "<b>" + o.k + "</b><span>" + E.esc(o.label) + "</span></button>";
+        }).join("") + "</div>" +
+        (pick ? feedbackHTML(q, pick, right) : "") +
+        "</div>" +
+        (pick ? '<div class="btns" style="margin-top:12px"><button class="btn" id="inext" type="button">' + E.esc(i === n - 1 ? id.finish : id.next) + "</button></div>" : '<p class="tiny" style="text-align:center;margin-top:10px">点一个选项，立刻看到答案和解析</p>') +
+        "</section>";
+
+      $("#iquit").addEventListener("click", function () { st.phase = "intro"; drawIntro(); window.scrollTo(0, 0); });
+      $$("#icard .qopt").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (st.locked || st.picks[st.idx]) return;
+          st.locked = true;
+          st.picks[st.idx] = b.dataset.k;
+          drawQuiz();
+        });
+      });
+      var nx = $("#inext");
+      if (nx) nx.addEventListener("click", function () {
+        st.locked = false;
+        if (st.idx >= n - 1) {
+          var r = E.identifyScore(st.picks);
+          S.journey.identify = { ts: Date.now(), answers: st.picks, correct: r.correct, total: r.total };
+          if (S.journey.step < 3) S.journey.step = 3;
+          save();
+          st.phase = "done";
+          drawDone();
+        } else {
+          st.idx++;
+          drawQuiz();
+        }
+        window.scrollTo(0, 0);
+      });
+    }
+
+    function drawDone() {
+      var r = S.journey.identify;
+      view.innerHTML = stageBar(2) +
+        '<section class="sec"><div class="card pad-lg center-card">' +
+        '<p class="done-orb" aria-hidden="true">✦</p>' +
+        '<h2 style="margin:6px 0 4px;font-size:22px">' + E.esc(id.doneTitle) + "</h2>" +
+        '<p class="small" style="margin:0">你答对了 <b>' + r.correct + " / " + r.total + "</b> 题。</p></div></section>" +
+        '<section class="sec"><h2>带走三句话</h2><div class="list">' + id.summary.map(function (s) {
+          return '<div class="card sum-row"><span class="ckey">' + s.k + '</span><div class="grow"><b>' + E.esc(s.name) + '</b><p class="tiny" style="margin:2px 0 0">' + E.esc(s.text) + "</p></div></div>";
+        }).join("") + "</div>" +
+        '<blockquote style="margin-top:12px">' + E.esc(id.tip) + "</blockquote></section>" +
+        '<div class="btns" style="margin-bottom:12px"><a class="btn" href="#/ground">' + E.esc(id.learn) + '</a><button class="btn ghost" id="iagain" type="button">' + E.esc(id.again) + "</button></div>" +
+        '<section class="sec"><details class="fold card"><summary><strong style="font-size:15px">理论来源与说明</strong><span class="tiny">3 篇参考文献 · 教育性案例，不是标准化测验</span></summary>' +
+        '<p class="tiny" style="padding:10px 15px 0;margin:0">' + E.esc(id.devNote) + "</p>" +
+        '<div class="list" style="padding:10px 15px 14px">' + id.refs.map(function (s) {
+          return '<div class="card"><p style="margin:0;font-size:13px">' + E.esc(s.t) + "</p>" +
+            '<p class="tiny" style="margin-top:4px">应用：' + E.esc(s.w) + "</p>" +
+            '<p style="margin:6px 0 0"><a href="' + s.u + '" target="_blank" rel="noopener">打开 ↗</a></p></div>';
+        }).join("") + "</div></details></section>";
+      $("#iagain").addEventListener("click", start);
+    }
+
+    drawIntro();
+    clickHook = null;
+  }
+
+  /* ---------------- 第三环节：5-4-3-2-1 感官接地 ---------------- */
+  function vGround() {
+    var g = D.ground;
+    var st = { phase: "intro", idx: 0, items: {}, help: 5 };
+    g.steps.forEach(function (s) { st.items[s.key] = ""; });
+
+    function drawIntro() {
+      view.innerHTML = stageBar(3) +
+        '<section class="sec"><div class="card pad-lg">' +
+        '<span class="pill">' + E.esc(g.kicker) + "</span>" +
+        '<h2 class="hero-q">' + E.esc(g.title) + "</h2>" +
+        g.intro.map(function (p) { return '<p class="small muted" style="margin:0 0 6px">' + E.esc(p) + "</p>"; }).join("") +
+        '<div class="gpreview" aria-hidden="true">' + g.steps.map(function (s) { return "<span>" + s.icon + "</span>"; }).join("") + "</div>" +
+        '<button class="btn" id="gstart" type="button">' + E.esc(g.start) + "</button>" +
+        '<p class="tiny" style="margin:10px 0 0;text-align:center">5 个步骤 · 不限时 · 每步都可以留空</p>' +
+        (S.groundCards.length ? '<p class="tiny" style="margin:6px 0 0;text-align:center">已有 ' + S.groundCards.length + ' 张记录卡 · <a href="#/records">去个人记录看 →</a></p>' : "") +
+        "</div></section>" +
+        '<section class="sec"><div class="card"><p class="ref" style="margin:0"><a href="' + g.refUrl + '" target="_blank" rel="noopener">' + E.esc(g.ref) + " ↗</a></p>" +
+        '<p class="ref" style="margin-top:6px">' + E.esc(g.disclaimer) + "</p></div></section>";
+      $("#gstart").addEventListener("click", function () { st.phase = "step"; st.idx = 0; drawStep(); window.scrollTo(0, 0); });
+    }
+
+    function drawStep() {
+      var n = g.steps.length, i = st.idx, s = g.steps[i];
+      view.innerHTML = stageBar(3) +
+        '<section class="sec quiz">' +
+        '<div class="row between"><span class="small muted">' + E.esc(s.ord) + " · " + (i + 1) + " / " + n + "</span>" +
+        '<button class="btn sm ghost" id="gquit" type="button">退出</button></div>' +
+        '<div class="gseg" aria-hidden="true">' + g.steps.map(function (x, k) { return "<i" + (k < i ? ' class="on"' : k === i ? ' class="now"' : "") + "></i>"; }).join("") + "</div>" +
+        '<div class="card pad-lg quiz-card gcard" id="gcard">' +
+        '<div class="gicon" aria-hidden="true">' + s.icon + "</div>" +
+        '<p class="tiny" style="margin:10px 0 0;letter-spacing:.1em">' + E.esc(s.ord) + "</p>" +
+        '<h2 class="quiz-q" style="margin:4px 0 6px">' + E.esc(s.title) + "</h2>" +
+        '<p class="small" style="margin:0 0 12px">' + E.esc(s.ask) + "</p>" +
+        '<textarea id="gin" rows="4" placeholder="' + E.esc(s.hint) + '">' + E.esc(st.items[s.key] || "") + "</textarea>" +
+        '<p class="tiny" style="margin:8px 0 0">' + E.esc(g.optional) + "</p></div>" +
+        '<button class="btn" id="gnext" type="button">' + E.esc(g.next) + "</button>" +
+        '<div class="row between" style="margin-top:8px">' +
+        (i > 0 ? '<button class="btn sm ghost" id="gprev" type="button">' + E.esc(g.prev) + "</button>" : "<span></span>") +
+        '<span class="tiny">' + (i === n - 1 ? "下一步：生成你的记录卡" : "不限时，按自己的节奏") + "</span></div>" +
+        "</section>";
+      var ta = $("#gin");
+      ta.addEventListener("input", function () { st.items[s.key] = ta.value; });
+      $("#gnext").addEventListener("click", function () {
+        st.items[s.key] = ta.value;
+        if (st.idx >= n - 1) { st.phase = "done"; drawDone(); }
+        else { st.idx++; drawStep(); }
+        window.scrollTo(0, 0);
+      });
+      var pv = $("#gprev");
+      if (pv) pv.addEventListener("click", function () { st.items[s.key] = ta.value; st.idx--; drawStep(); window.scrollTo(0, 0); });
+      $("#gquit").addEventListener("click", function () { st.phase = "intro"; drawIntro(); window.scrollTo(0, 0); });
+    }
+
+    function drawDone() {
+      var now = Date.now();
+      var card = { id: newId(), ts: now, day: E.dayKey(now), items: {}, help: st.help };
+      view.innerHTML = stageBar(3) +
+        '<section class="sec"><div class="card pad-lg gcard-final">' +
+        '<div class="row between"><span class="pill">' + E.esc(g.cardTitle) + '</span><span class="tiny">' + new Date(now).toLocaleDateString("zh-CN") + "</span></div>" +
+        '<div class="grows">' + g.steps.map(function (s) {
+          var v = (st.items[s.key] || "").trim();
+          return '<div class="grow-i"><span class="grow-ic" aria-hidden="true">' + s.icon + "</span>" +
+            '<div class="grow"><b class="small">' + E.esc(s.title) + "</b>" +
+            '<p class="small" style="margin:2px 0 0;white-space:pre-wrap">' + (v ? E.esc(v) : '<span class="muted">' + E.esc(g.cardEmpty) + "</span>") + "</p></div></div>";
+        }).join("") + "</div></div></section>" +
+        '<section class="sec"><div class="card pad-lg">' +
+        '<h2 style="margin:0 0 6px;font-size:20px">' + E.esc(g.fbTitle) + "</h2>" +
+        '<p class="small" style="margin:0 0 4px">' + E.esc(g.fbQ) + "</p>" +
+        '<div class="row between" style="margin-top:8px"><span class="tiny">0</span><span class="big" id="helpNum" style="font-size:28px">' + st.help + '</span><span class="tiny">10</span></div>' +
+        '<input class="slider" type="range" min="0" max="10" step="1" value="' + st.help + '" id="helpRange" aria-label="这个方法可能有多大帮助，0 到 10">' +
+        '<div class="scalelabels"><span>' + E.esc(g.fbLow) + "</span><span>" + E.esc(g.fbHigh) + "</span></div>" +
+        '<button class="btn" id="gdone" type="button" style="margin-top:14px">' + E.esc(g.fbBtn) + "</button>" +
+        '<p class="tiny" style="margin:10px 0 0">' + E.esc(g.disclaimer) + " 记录卡和评分只存在这台设备。</p></div></section>";
+      var rg = $("#helpRange");
+      rg.addEventListener("input", function () { st.help = +rg.value; $("#helpNum").textContent = rg.value; });
+      var saved = false;
+      $("#gdone").addEventListener("click", function () {
+        if (saved) return;
+        saved = true;
+        card.help = st.help;
+        S.groundCards.push(card);
+        if (S.journey.step < 4) S.journey.step = 4;
+        save();
+        toast("记录卡已存进「个人记录」");
+        location.hash = "#/record";
+      });
+    }
+
+    drawIntro();
+    clickHook = null;
+  }
+
+  /* ---------------- 第四环节：思维与情绪记录 + 体验反馈 ---------------- */
+  function vRecord() {
+    var rc = D.record;
+    var st = { phase: "form", mood: 5, fb: {} };
+
+    function paintFb() {
+      $$(".sb").forEach(function (b) { b.classList.toggle("on", st.fb[b.dataset.k] === +b.dataset.v); });
+    }
+
+    function finishThanks() {
+      st.phase = "thanks";
+      S.journey.step = 5;
+      if (!S.journey.doneAt) S.journey.doneAt = Date.now();
+      save();
+      drawThanks();
+      window.scrollTo(0, 0);
+    }
+
+    function drawThanks() {
+      clickHook = null;
+      view.innerHTML =
+        '<section class="sec"><div class="card pad-lg center-card thanks">' +
+        '<div class="thanks-orb" aria-hidden="true"><i></i><i></i><i></i><span>✦</span></div>' +
+        '<h2 style="margin:12px 0 6px;font-size:22px">' + E.esc(rc.endTitle) + "</h2>" +
+        '<p class="small muted" style="margin:0 0 16px">' + E.esc(rc.endText) + "</p>" +
+        '<a class="btn" href="#/">' + E.esc(rc.endBtn) + "</a>" +
+        '<div class="btns" style="margin-top:10px"><a class="btn ghost" href="#/records">看看我的记录</a><a class="btn ghost" href="#/break">去打断页</a></div>' +
+        "</div></section>" +
+        '<p class="tiny" style="text-align:center;padding:0 4px">' + E.esc(rc.privacy) + "</p>";
+    }
+
+    function drawForm() {
+      clickHook = null;
+      view.innerHTML = stageBar(4) +
+        '<section class="sec"><div class="card pad-lg">' +
+        '<span class="pill">' + E.esc(rc.kicker) + "</span>" +
+        '<h2 class="hero-q">' + E.esc(rc.title) + "</h2>" +
+        '<p class="small muted" style="margin:0">' + E.esc(rc.intro) + "</p></div></section>" +
+
+        '<section class="sec" id="moodCard"><div class="card pad-lg">' +
+        '<div class="row between"><h2 style="margin:0;font-size:17px">' + E.esc(rc.moodTitle) + '</h2><span class="pill gray">个人记录 · 不公开</span></div>' +
+        '<label class="f" style="margin-top:14px" for="moodRange">' + E.esc(rc.moodQ1) + "</label>" +
+        '<div class="row between"><span class="big" id="moodNum" style="font-size:28px">' + st.mood + '</span><span class="tiny">0–10</span></div>' +
+        '<input class="slider" type="range" min="0" max="10" step="1" value="' + st.mood + '" id="moodRange" aria-label="今天的心情 0 到 10">' +
+        '<div class="scalelabels"><span>' + E.esc(rc.moodLow) + "</span><span>" + E.esc(rc.moodHigh) + "</span></div>" +
+        '<label class="f" style="margin-top:14px" for="mEvent">' + E.esc(rc.moodQ2) + ' <span class="opt-tag">' + E.esc(rc.optional) + "</span></label>" +
+        '<textarea id="mEvent" rows="3"></textarea>' +
+        '<label class="f" style="margin-top:12px" for="mThink">' + E.esc(rc.moodQ3) + ' <span class="opt-tag">' + E.esc(rc.optional) + "</span></label>" +
+        '<textarea id="mThink" rows="3"></textarea>' +
+        '<label class="f" style="margin-top:12px" for="mPlan">' + E.esc(rc.moodQ4) + ' <span class="opt-tag">' + E.esc(rc.optional) + "</span></label>" +
+        '<textarea id="mPlan" rows="2" placeholder="' + E.esc(rc.moodQ4ph) + '"></textarea>' +
+        '<div class="saved-note" id="moodSaved" hidden></div>' +
+        '<div class="btns" style="margin-top:12px"><button class="btn" id="mSave" type="button">' + E.esc(rc.save) + '</button><a class="btn ghost" href="#/records">个人记录</a></div>' +
+        '<p class="tiny" style="margin:10px 0 0">文字都是选填，可以跳过；保存后能在个人记录里按日期查看或删除。</p>' +
+        "</div></section>" +
+
+        '<section class="sec" id="fbCard"><div class="card pad-lg">' +
+        '<div class="row between"><h2 style="margin:0;font-size:17px">' + E.esc(rc.fbTitle) + '</h2><span class="pill gray">与个人记录分开保存</span></div>' +
+        '<p class="tiny" style="margin:6px 0 0">' + E.esc(rc.fbSub) + "</p>" +
+        rc.fbItems.map(function (it) {
+          return '<div class="fbq" data-q="' + it.key + '"><p class="small" style="margin:14px 0 8px">' + E.esc(it.q) + "</p>" +
+            '<div class="scale15">' + [1, 2, 3, 4, 5].map(function (v) {
+              return '<button type="button" class="sb" data-k="' + it.key + '" data-v="' + v + '" aria-label="' + v + ' 分">' + v + "</button>";
+            }).join("") + "</div>" +
+            '<div class="row between" style="margin-top:6px"><span class="tiny">' + E.esc(it.low) + '</span><span class="tiny">' + E.esc(it.high) + "</span></div></div>";
+        }).join("") +
+        '<label class="f" style="margin-top:16px" for="fbNote">' + E.esc(rc.fbQ4) + ' <span class="opt-tag">' + E.esc(rc.optional) + "</span></label>" +
+        '<textarea id="fbNote" rows="3" placeholder="哪里好用、哪里别扭，都可以说"></textarea>' +
+        '<button class="btn" id="fbGo" type="button" style="margin-top:12px">' + E.esc(rc.fbSubmit) + "</button>" +
+        '<p class="tiny" style="margin:10px 0 0">可以跳过上面的思维记录，直接完成体验反馈。</p>' +
+        '<p class="tiny" style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" id="fbSkip">' + E.esc(rc.fbSkip) + "</button></p>" +
+        "</div></section>" +
+        '<section class="sec"><div class="card"><p class="tiny" style="margin:0">' + E.esc(rc.privacy) + "</p></div></section>";
+
+      var mr = $("#moodRange");
+      mr.addEventListener("input", function () { st.mood = +mr.value; $("#moodNum").textContent = mr.value; });
+
+      $("#mSave").addEventListener("click", function () {
+        var rec = {
+          id: newId(), ts: Date.now(), day: E.dayKey(),
+          mood: st.mood,
+          event: $("#mEvent").value.trim(), think: $("#mThink").value.trim(), plan: $("#mPlan").value.trim()
+        };
+        S.mood.push(rec);
+        save();
+        var note = $("#moodSaved");
+        note.hidden = false;
+        note.innerHTML = "✓ " + E.esc(rc.saved) + "（" + timeHM(rec.ts) + " · 心情 " + rec.mood + ' / 10） <a href="#/records">' + E.esc(rc.viewRecords) + "</a>";
+        toast(rc.saved);
+      });
+
+      $("#fbGo").addEventListener("click", function () {
+        var miss = rc.fbItems.filter(function (it) { return !st.fb[it.key]; });
+        if (miss.length) {
+          toast("还有 " + miss.length + " 题没选");
+          var first = $('.fbq[data-q="' + miss[0].key + '"]');
+          if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
+        S.feedback.push({
+          id: newId(), ts: Date.now(),
+          helpful: st.fb.helpful, easy: st.fb.easy, reuse: st.fb.reuse,
+          suggestion: ($("#fbNote").value || "").trim()
+        });
+        save();
+        toast(rc.fbSaved);
+        finishThanks();
+      });
+      $("#fbSkip").addEventListener("click", finishThanks);
+
+      clickHook = function (ev) {
+        var sb = ev.target.closest(".sb");
+        if (!sb) return;
+        st.fb[sb.dataset.k] = +sb.dataset.v;
+        paintFb();
+      };
+    }
+
+    drawForm();
+  }
+
+  /* ---------------- 个人记录（按日期查看 / 删除） ---------------- */
+  function dayTitle(day) {
+    var p = day.split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]);
+    var wd = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][d.getDay()];
+    return (+p[0]) + "年" + (+p[1]) + "月" + (+p[2]) + "日 · " + wd;
+  }
+  function timeHM(ts) {
+    return new Date(ts).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+  }
+  function groupByDay(list) {
+    var map = {}, order = [];
+    list.slice().sort(function (a, b) { return b.ts - a.ts; }).forEach(function (x) {
+      var d = x.day || E.dayKey(x.ts);
+      if (!map[d]) { map[d] = []; order.push(d); }
+      map[d].push(x);
+    });
+    return { map: map, order: order };
+  }
+  function moodTrend() {
+    var days = E.lastNDays(14);
+    var vals = days.map(function (d) {
+      var xs = S.mood.filter(function (m) { return (m.day || E.dayKey(m.ts)) === d; });
+      return xs.length ? xs.reduce(function (a, m) { return a + m.mood; }, 0) / xs.length : null;
+    });
+    if (vals.filter(function (v) { return v !== null; }).length < 2) return "";
+    return '<section class="sec"><h2>最近 14 天的心情</h2>' +
+      '<p class="hint">每天取平均值：0 非常低落，10 非常愉快。只看自己的变化，不和别人比。</p>' +
+      '<div class="card">' + spark(days, vals, null, "最近 14 天每日心情平均值（0 到 10）") + "</div></section>";
+  }
+  function moodCardHTML(m) {
+    var rows = [["事", m.event], ["想", m.think], ["做", m.plan]].filter(function (r) { return r[1]; }).map(function (r) {
+      return '<p class="small" style="margin:8px 0 0;white-space:pre-wrap"><span class="rec-tag">' + r[0] + "</span>" + E.esc(r[1]) + "</p>";
+    }).join("");
+    return '<div class="card rec-item"><div class="row between"><div class="row" style="gap:8px"><span class="pill">心情 ' + m.mood + " / 10</span>" +
+      '<span class="tiny">' + timeHM(m.ts) + "</span></div>" +
+      '<button class="btn sm ghost" type="button" data-del-mood="' + E.esc(m.id) + '">删</button></div>' + rows + "</div>";
+  }
+  function groundCardHTML(c) {
+    return '<div class="card rec-item"><div class="row between"><div class="row wrap" style="gap:8px"><span class="pill blue">54321 记录卡</span>' +
+      '<span class="tiny">' + timeHM(c.ts) + " · 当时觉得可能有帮助 " + c.help + " / 10</span></div>" +
+      '<button class="btn sm ghost" type="button" data-del-ground="' + E.esc(c.id) + '">删</button></div>' +
+      '<div class="grows" style="margin-top:8px">' + D.ground.steps.map(function (s) {
+        var v = (c.items || {})[s.key] || "";
+        return '<div class="grow-i"><span class="grow-ic" aria-hidden="true">' + s.icon + '</span><div class="grow"><b class="tiny">' + E.esc(s.title) + "</b>" +
+          '<p class="small" style="margin:1px 0 0;white-space:pre-wrap">' + (v ? E.esc(v) : '<span class="muted">（留空）</span>') + "</p></div></div>";
+      }).join("") + "</div></div>";
+  }
+
+  function vRecords() {
+    var mg = groupByDay(S.mood), gg = groupByDay(S.groundCards);
+    var total = S.mood.length + S.groundCards.length;
+    view.innerHTML =
+      '<section class="sec"><div class="card"><p class="small" style="margin:0">个人记录只存在这台设备，不公开、不上传后台。体验反馈单独存放，共 ' + S.feedback.length + " 条。</p>" +
+      '<div class="btns" style="margin-top:10px"><a class="btn soft" href="#/record">写一条今天的记录</a><a class="btn ghost" href="#/ground">做 54321 练习</a></div></div></section>' +
+      moodTrend() +
+      '<section class="sec"><h2>情绪记录（' + S.mood.length + "）</h2>" +
+      (S.mood.length ? mg.order.map(function (d) {
+        return '<div class="day-group"><h3 class="day-h">' + dayTitle(d) + '</h3><div class="list">' + mg.map[d].map(moodCardHTML).join("") + "</div></div>";
+      }).join("") : '<div class="empty">还没有情绪记录。在第四环节滑一下心情、写两句，就会出现在这里。</div>') +
+      "</section>" +
+      '<section class="sec"><h2>我的54321感官记录卡（' + S.groundCards.length + "）</h2>" +
+      (S.groundCards.length ? gg.order.map(function (d) {
+        return '<div class="day-group"><h3 class="day-h">' + dayTitle(d) + '</h3><div class="list">' + gg.map[d].map(groundCardHTML).join("") + "</div></div>";
+      }).join("") : '<div class="empty">还没有 54321 记录卡。在第三环节走完五步，就会生成一张。</div>') +
+      "</section>" +
+      (total ? '<p class="tiny" style="text-align:center;padding:0 4px">删除只影响这台设备，删了不能恢复。</p>' : "");
+
+    clickHook = function (ev) {
+      var dm = ev.target.closest("[data-del-mood]");
+      if (dm) {
+        var mid = dm.dataset.delMood;
+        openSheet('<h2>删掉这条情绪记录？</h2><p class="small muted">删了不能恢复，只影响这台设备。</p>' +
+          '<div class="btns" style="margin-top:12px"><button class="btn warn" id="delMoodGo" type="button">确认删除</button><button class="btn ghost" type="button" data-close>算了</button></div>');
+        $("#delMoodGo").addEventListener("click", function () {
+          S.mood = S.mood.filter(function (x) { return x.id !== mid; });
+          save(); closeSheet(); vRecords(); window.scrollTo(0, 0); toast("已删除");
+        });
+        return;
+      }
+      var dg = ev.target.closest("[data-del-ground]");
+      if (dg) {
+        var gid = dg.dataset.delGround;
+        openSheet('<h2>删掉这张 54321 记录卡？</h2><p class="small muted">删了不能恢复，只影响这台设备。</p>' +
+          '<div class="btns" style="margin-top:12px"><button class="btn warn" id="delGroundGo" type="button">确认删除</button><button class="btn ghost" type="button" data-close>算了</button></div>');
+        $("#delGroundGo").addEventListener("click", function () {
+          S.groundCards = S.groundCards.filter(function (x) { return x.id !== gid; });
+          save(); closeSheet(); vRecords(); window.scrollTo(0, 0); toast("已删除");
+        });
+      }
+    };
+  }
+
 
   /* =========================================================
      打断：列表 + 单卡
@@ -437,7 +885,7 @@
         return '<tr><td style="padding:8px 0;border-bottom:1px solid var(--line);color:var(--muted)">' + E.esc(r[0]) +
           '</td><td style="padding:8px 0;border-bottom:1px solid var(--line);text-align:right">' + E.esc(r[1]) + "</td></tr>";
       }).join("") + "</table></div></section>" +
-      '<div class="btns"><a class="btn soft" href="#/journal">写下来分流</a><a class="btn ghost" href="#/talk">和陪练聊聊</a></div>';
+      '<div class="btns"><a class="btn soft" href="#/journal">写下来分流</a><a class="btn ghost" href="#/reset">60 秒重启</a></div>';
     clickHook = null;
   }
 
@@ -669,121 +1117,6 @@
     });
   }
 
-  /* =========================================================
-     自评
-  ========================================================= */
-  function resHTML(r) {
-    var band = D.scale.bands.filter(function (b) { return r.brood <= b.max; })[0] || D.scale.bands[D.scale.bands.length - 1];
-    var ratio = Math.round(r.brood / (r.brood + r.reflect) * 100);
-    return '<div class="card pad-lg"><div class="row between"><div><span class="small muted">总分（只作参考）</span>' +
-      '<div class="big">' + r.total + '<span class="tiny" style="font-weight:400"> / 40</span></div>' +
-      '<span class="pill acc">忧思分级：' + E.esc(band.label) + "</span></div>" +
-      '<div style="text-align:right"><span class="tiny">' + new Date(r.ts).toLocaleDateString("zh-CN") + " 测</span></div></div>" +
-      '<div class="divider"></div>' +
-      '<p class="small" style="margin:0 0 4px">忧思（被动纠结、拿标准和现状比） ' + r.brood + " / 20</p>" +
-      '<div class="bar"><i style="width:' + (r.brood / 20 * 100) + '%;background:var(--accent)"></i></div>' +
-      '<p class="small" style="margin:12px 0 4px">反省（主动分析、找办法） ' + r.reflect + " / 20</p>" +
-      '<div class="bar"><i style="width:' + (r.reflect / 20 * 100) + '%"></i></div>' +
-      '<p class="tiny" style="margin-top:12px">忧思占 ' + ratio + "%。" + E.esc(band.tip) + "</p>" +
-      '<p class="ref" style="margin-top:8px">' + E.esc(D.scale.bandNote) + "</p>" +
-      '<p class="ref">数据依据：Treynor, Gonzalez &amp; Nolen-Hoeksema (2003) 的 RRS-10 二因子；Burwell &amp; Shirk (2007) 在青少年样本上的跟踪结果。</p></div>';
-  }
-
-  /* 自评向导：入口 → 一次一题（选完自动下一题）→ 结果。全部在内存里，测完才写入 S.scale */
-  function vScale() {
-    var sc = D.scale;
-    var st = { phase: "intro", idx: 0, ans: {}, locked: false, gen: 0 };
-
-    function drawIntro() {
-      view.innerHTML =
-        '<section class="sec"><div class="card pad-lg"><span class="pill gray">不联网 · 不上传 · 不是诊断</span>' +
-        '<h2 style="margin:10px 0 6px;font-size:19px">' + E.esc(sc.name) + "</h2>" +
-        '<p class="small muted" style="margin:0">' + E.esc(sc.stem) + "</p>" +
-        '<p class="tiny" style="margin:10px 0 0">共 ' + sc.items.length + " 题 · 约 2 分钟 · 一次只出一题，选完自动下一题</p>" +
-        '<button class="btn" id="qstart" type="button" style="margin-top:14px">开始自评</button></div></section>' +
-        (S.scale ? '<section class="sec"><h2>你的结果</h2>' + resHTML(S.scale) + "</section>" : "") +
-        '<section class="sec"><h2>最近两周的打卡</h2><p class="hint">折线=每日强度均值，柱子=每日打断次数。趋势比某一天重要。</p>' +
-        '<div class="card">' + trendBlock() + "</div></section>" +
-        '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">出处与免责</h2>' +
-        '<p class="ref">' + E.esc(sc.credit) + '</p><p class="ref">' + E.esc(sc.disclaimer) + "</p></div></section>";
-      $("#qstart").addEventListener("click", start);
-    }
-
-    function start() {
-      st.phase = "quiz"; st.idx = 0; st.ans = {}; st.locked = false; st.gen++;
-      drawQuiz();
-      window.scrollTo(0, 0);
-    }
-
-    function drawQuiz() {
-      var n = sc.items.length, i = st.idx, it = sc.items[i], picked = st.ans[i];
-      view.innerHTML =
-        '<section class="sec quiz">' +
-        '<div class="row between"><span class="small muted">第 ' + (i + 1) + " / " + n + " 题</span>" +
-        '<button class="btn sm ghost" id="qquit" type="button">退出</button></div>' +
-        '<div class="bar"><i style="width:' + ((i + 1) / n * 100) + '%"></i></div>' +
-        '<div class="card pad-lg quiz-card" id="qcard">' +
-        '<p class="quiz-stem">' + E.esc(sc.stem) + "</p>" +
-        '<h2 class="quiz-q">' + E.esc(it.t) + "</h2>" +
-        '<div class="quiz-opts">' + sc.options.map(function (o, k) {
-          return '<button class="qopt' + (picked === o.v ? " on" : "") + '" type="button" data-v="' + o.v + '">' +
-            '<b aria-hidden="true">' + "ABCD"[k] + "</b><span>" + E.esc(o.label) + "</span></button>";
-        }).join("") + "</div></div>" +
-        '<div class="row between quiz-foot">' +
-        (i > 0 ? '<button class="btn sm ghost" id="qprev" type="button">← 上一题</button>' : "<span></span>") +
-        '<span class="tiny">选完自动进入下一题</span></div>' +
-        "</section>";
-
-      $("#qquit").addEventListener("click", function () {
-        st.gen++; st.locked = false; st.phase = "intro"; drawIntro(); window.scrollTo(0, 0);
-      });
-      var prev = $("#qprev");
-      if (prev) prev.addEventListener("click", function () {
-        if (st.idx > 0) { st.gen++; st.locked = false; st.idx--; drawQuiz(); window.scrollTo(0, 0); }
-      });
-      $$(".qopt").forEach(function (b) {
-        b.addEventListener("click", function () {
-          if (st.locked) return;
-          st.locked = true;
-          st.ans[st.idx] = +b.dataset.v;
-          b.classList.add("on");
-          var g = st.gen;
-          later(260, function () {
-            if (g !== st.gen || !$("#qcard")) return;
-            st.locked = false;
-            if (st.idx >= sc.items.length - 1) { finish(); st.phase = "result"; drawResult(); }
-            else { st.idx++; drawQuiz(); }
-            window.scrollTo(0, 0);
-          });
-        });
-      });
-    }
-
-    function finish() {
-      var brood = 0, reflect = 0;
-      sc.items.forEach(function (it, i) { if (it.d === "brood") brood += st.ans[i]; else reflect += st.ans[i]; });
-      S.scale = { ts: Date.now(), answers: st.ans, brood: brood, reflect: reflect, total: brood + reflect };
-      save();
-    }
-
-    function drawResult() {
-      var r = S.scale;
-      view.innerHTML =
-        '<section class="sec"><p class="small muted" style="margin:0 0 8px">测完了。下面是你的结果，分数只作参考。</p>' + resHTML(r) + "</section>" +
-        '<div class="btns" style="margin-bottom:14px"><button class="btn" id="qagain" type="button">再测一次</button>' +
-        '<a class="btn soft" href="#/break">去挑一张打断卡</a></div>' +
-        '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">出处与免责</h2>' +
-        '<p class="ref">' + E.esc(sc.credit) + '</p><p class="ref">' + E.esc(sc.disclaimer) + "</p></div></section>";
-      $("#qagain").addEventListener("click", start);
-    }
-
-    drawIntro();
-    clickHook = null;
-  }
-
-  /* =========================================================
-     陪练
-  ========================================================= */
   /* =========================================================
      陪练：AI 对话（DeepSeek / 豆包，经本站云函数转发）+ 本地 5 步流程
   ========================================================= */
@@ -1021,17 +1354,24 @@
   ========================================================= */
   function vMore() {
     var cfg = window.RUMI_CONFIG || {};
-    var c = { checks: S.checks.length, breaks: S.breaks.length, journal: S.journal.length,
+    var jr = S.journey || {};
+    var done = [!!jr.rrs, !!jr.identify, S.groundCards.length > 0, S.mood.length > 0 || S.feedback.length > 0];
+    var doneStages = done.filter(Boolean).length;
+    var nextHref = !done[0] ? "#/scale" : !done[1] ? "#/identify" : !done[2] ? "#/ground" : "#/record";
+    var nextName = !done[0] ? "第一环节 · 反刍思维自测" : !done[1] ? "第二环节 · 反刍思维识别" : !done[2] ? "第三环节 · 54321 感官接地" : "第四环节 · 记录与反馈";
+    var c = { breaks: S.breaks.length, journal: S.journal.length, ground: S.groundCards.length, mood: S.mood.length, fb: S.feedback.length,
       me: S.coach.filter(function (m) { return m.role === "me"; }).length + S.chat.filter(function (m) { return m.role === "user"; }).length,
       resets: (S.resets && S.resets.total) || 0 };
     var earned = E.resetBadges(S.resets);
     var earnedIds = earned.map(function (b) { return b.id; });
     view.innerHTML =
       '<section class="sec"><div class="card"><div class="row between"><div><strong style="font-size:16px">这台设备上的数据</strong>' +
-      '<p class="tiny" style="margin-top:4px">打卡 ' + c.checks + " · 打断 " + c.breaks + " · 记录 " + c.journal + " · 陪练发言 " + c.me + " · 重启 " + c.resets + " 次</p></div>" +
-      '<span class="pill">' + (c.breaks + c.journal > 0 ? "有内容" : "空") + "</span></div>" +
-      '<div class="bar" style="margin-top:12px"><i style="width:' + Math.min((c.breaks + c.checks) / 30 * 100, 100) + '%"></i></div>' +
-      '<p class="tiny">30 次动作算一轮完整使用；两周平均强度自己会画在自评页。</p></div></section>' +
+      '<p class="tiny" style="margin-top:4px">探索 ' + doneStages + "/4 环节 · 情绪记录 " + c.mood + " · 54321 卡 " + c.ground + " · 反馈 " + c.fb + " · 打断 " + c.breaks + " · 陪练发言 " + c.me + " · 重启 " + c.resets + " 次</p></div>" +
+      '<span class="pill" style="flex:none">' + (doneStages === 4 ? "完成探索" : doneStages > 0 ? "进行中" : "空") + "</span></div>" +
+      '<div class="bar" style="margin-top:12px"><i style="width:' + (doneStages / 4 * 100) + '%"></i></div>' +
+      '<p class="tiny">四个环节都走过一遍，算一轮完整探索；所有内容都只在这台设备上。</p>' +
+      (doneStages < 4 ? '<a class="btn soft" href="' + nextHref + '" style="margin-top:12px">' + (doneStages ? "接着做：" + E.esc(nextName) : "开始探索四环节") + "</a>" : "") +
+      "</div></section>" +
       '<section class="sec"><div class="card"><div class="row between"><strong style="font-size:15.5px">60 秒重启</strong>' +
       '<span class="pill">★ × ' + c.resets + "</span></div>" +
       '<p class="tiny" style="margin-top:4px">每完成一次 +1 颗专注星星；同一方式做到 3 次点亮称号。</p>' +
@@ -1041,9 +1381,11 @@
       }).join("") + "</div>" +
       '<a class="btn soft" href="#/reset" style="margin-top:12px">现在按一下暂停键</a></div></section>' +
       '<section class="sec"><div class="list">' +
+      menu("#/records", "记", "个人记录", "按日期查看或删除情绪记录与 54321 记录卡", "b") +
+      menu("#/", "◎", "探索四环节", "自测 → 识别 → 54321 → 记录与反馈", "b") +
       menu("#/journal", "✎", "写下来分流", "把一句话分成“在重复 / 可行动” · 全部记录与表达性书写", "b") +
       menu("#/what", "？", "反刍是什么", "两个具体例子 + 三个当场判断的问题", "b") +
-      menu("#/help", "12356", "求助与热线", "现在就打 · 也教怎么判断该不该找专业帮助", "a") +
+      menu("#/help", "热", "求助与热线", "现在就打 · 也教怎么判断该不该找专业帮助", "a") +
       menu("#/parents", "长", "家长 / 老师怎么说", "别陪着一起绕圈（共同反刍）", "b") +
       menu("#/privacy", "隐", "数据与隐私",
         cfg.apiBase ? (S.upload ? "匿名数字上报：已开启 · AI 陪练会联网 · 可在这一页关掉" : "匿名数字上报：已关闭 · AI 陪练会联网 · 其余都在本机")
@@ -1053,7 +1395,7 @@
       (cfg.apiBase ? '<section class="sec"><h2>全站匿名趋势</h2><div class="card" id="siteTrend">' + siteTrendPlaceholder() + "</div></section>" : "") +
       '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">这个工具在做什么</h2>' +
       '<p class="small">反刍（rumination）指反复想负面事件的原因、含义和后果，而不去解决问题。它会让情绪低得更久，也和青少年的抑郁、焦虑症状相关。' +
-      "本工具只做三件事：让你察觉“我在绕”，给一个马上能做的打断动作，把“为什么”翻译成“下一步”。</p>" +
+      "四个探索环节陪你走一遍“了解 → 识别 → 安顿 → 记录”；停不下来时，还有 8 张当场能做的打断卡、60 秒重启和陪练。</p>" +
       '<p class="tiny" style="margin-top:8px">中科院心理所《中国国民心理健康发展报告（2019—2020）》：青少年抑郁症状检出率 24.6%（重度 7.4%）；小学约一成、初中约三成、高中接近四成。这是筛查阳性率，不等于确诊。</p></div></section>';
     clickHook = null;
     if (cfg.apiBase) renderSiteTrend();
@@ -1093,7 +1435,7 @@
     view.innerHTML =
       '<section class="sec"><h2>引用</h2><div class="list">' + D.sources.map(function (s) {
         return '<div class="card"><p style="margin:0;font-size:13.6px">' + E.esc(s.t) + "</p>" +
-          '<p class="tiny" style="margin-top:5px">' + E.esc(s.w) + '</p><p style="margin:6px 0 0"><a href="' + s.u + '" target="_blank" rel="noopener">打开 ↗</a></p></div>';
+          '<p class="tiny" style="margin-top:5px">' + E.esc(s.w) + "</p>" + (s.u ? '<p style="margin:6px 0 0"><a href="' + s.u + '" target="_blank" rel="noopener">打开 ↗</a></p>' : "") + "</div>";
       }).join("") + "</div></section>" +
       '<section class="sec"><h2>做不到什么</h2><div class="card stack">' +
       D.limits.map(function (l) { return '<p class="small" style="margin:0">' + E.esc(l) + "</p>"; }).join("") + "</div></section>" +
@@ -1109,15 +1451,15 @@
     var pCount = getPending().length;
     view.innerHTML =
       '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:16px">默认：一切都在这台设备</h2>' +
-      '<p class="small">打卡、卡片记录、日志、书写、量表、对话全部存在浏览器 localStorage（键名 <kbd>' + E.esc(K) + "</kbd>）。" +
+      '<p class="small">自测答案、识别答题、54321 记录卡、情绪记录、体验反馈、打断记录、日志、书写、对话全部存在浏览器 localStorage（键名 <kbd>' + E.esc(K) + "</kbd>）。" +
       "没有账号、没有埋点、没有第三方脚本或 CDN。</p>" +
       (CFG.apiBase
         ? '<div class="switch" style="margin-top:14px"><input type="checkbox" id="upSwitch" ' + (S.upload ? "checked" : "") +
           ' aria-label="匿名数字上报开关"><div class="grow"><strong style="font-size:15px">匿名数字上报：' +
           (S.upload ? "已开启" : "已关闭") + "</strong>" +
           '<p class="tiny" style="margin-top:2px">开了之后，只把下面这几样数字发给本站后端；关了就一个字节都不发。</p></div></div>' +
-          '<p class="tiny" style="margin-top:12px">匿名上报会发：日期、强度 0–10、卡片编号、打断前后各几分、一个随机设备代号（<code>' + E.esc(deviceId().slice(0, 8)) + "…</code>）。<br>" +
-          "匿名上报不会发：你写的任何文字、日志、书写、量表答题、陪练与 AI 对话内容、姓名、手机号、位置、通讯录。命中危机词的那一次即使开着也不发。</p>" +
+          '<p class="tiny" style="margin-top:12px">匿名上报会发：日期、卡片编号、打断前后各几分、一个随机设备代号（<code>' + E.esc(deviceId().slice(0, 8)) + "…</code>）。<br>" +
+          "匿名上报不会发：你写的任何文字、自测答案、识别答题、54321 记录、情绪记录、体验反馈、日志、书写、量表、陪练与 AI 对话内容、姓名、手机号、位置、通讯录。命中危机词的那一次即使开着也不发。</p>" +
           '<p class="tiny" style="margin-top:8px">后端只保留 30 天；全站汇总按人·日合并，开启上传的设备不足 5 台时不生成分组数字。' +
           (pCount ? "当前有 " + pCount + " 条在等设备联网补发。" : "当前没有待补发的数据。") + "</p>" +
           '<div class="btns" style="margin-top:12px"><a class="btn ghost" href="admin.html">看全站汇总页</a>' +
@@ -1164,19 +1506,18 @@
         try {
           var obj = JSON.parse($("#impt").value);
           if (!obj || typeof obj !== "object" || !Array.isArray(obj.checks) || !Array.isArray(obj.breaks)) throw new Error("bad");
-          var b = blank();
-          Object.keys(b).forEach(function (k) { if (obj[k] === undefined) obj[k] = b[k]; });
+          obj = fillDefaults(obj, blank());
           // 上传开关只认这台设备上的这次操作，不从粘贴的 JSON 里继承。
           obj.upload = false;
-          S = obj; save(); closeSheet(); location.hash = "#/today"; toast("导入成功 · 上报仍是关闭状态");
+          S = obj; save(); closeSheet(); location.hash = "#/"; toast("导入成功 · 上报仍是关闭状态");
         } catch (e) { toast("格式不对，没动你的数据"); }
       });
     });
     $("#clr").addEventListener("click", function () {
-      openSheet('<h2>确认清空？</h2><p class="small">这会删掉这台设备上本工具的全部记录：打卡、打断、日志、书写、量表、对话，以及随机设备代号和还没发出去的补发队列。删完不能恢复。</p>' +
+      openSheet('<h2>确认清空？</h2><p class="small">这会删掉这台设备上本工具的全部记录：自测、识别答题、54321 记录卡、情绪记录与体验反馈、打断、日志、书写、对话，以及随机设备代号和还没发出去的补发队列。删完不能恢复。</p>' +
         '<button class="btn warn" id="clrgo" type="button" style="margin-top:12px">确认清空</button>');
       $("#clrgo").addEventListener("click", function () {
-        S = blank(); save(); setPending([]); closeSheet(); location.hash = "#/today"; toast("已清空");
+        S = blank(); save(); setPending([]); closeSheet(); location.hash = "#/"; toast("已清空");
       });
     });
     clickHook = null;
@@ -1201,7 +1542,7 @@
       w.check.map(function (q, i) { return '<p class="small" style="margin:0">' + (i + 1) + ". " + E.esc(q) + "</p>"; }).join("") +
       '<p class="tiny" style="margin:0">' + E.esc(w.checkNote) + "</p></div></section>" +
       '<section class="sec"><h2>' + E.esc(w.next) + '</h2><div class="btns">' +
-      '<a class="btn" href="#/reset">60 秒重启</a><a class="btn ghost" href="#/break">看 8 张卡</a></div></section>' +
+      '<a class="btn" href="#/">去探索四环节</a><a class="btn ghost" href="#/break">看 8 张卡</a></div></section>' +
       '<p class="tiny" style="padding:0 2px">这一页只讲“怎么认出来”。它能做什么、不能做什么，在 <a href="#/sources">来源与局限</a>。</p>';
     clickHook = null;
   }
@@ -1216,7 +1557,7 @@
     document.body.classList.add("imm-on");
     view.innerHTML = '<div class="imm" id="imm">' +
       '<div class="imm-top"><span class="imm-brand">' + E.esc(RS.trigger) + ' · 60 秒</span>' +
-      '<a class="imm-close" href="#/today" aria-label="退出重启">×</a></div>' +
+      '<a class="imm-close" href="#/break" aria-label="退出重启">×</a></div>' +
       '<div class="imm-body" id="immBody"></div><div class="imm-foot" id="immFoot"></div></div>';
     $("#imm").addEventListener("click", function (ev) {
       var m = ev.target.closest("[data-mode]");
@@ -1242,7 +1583,7 @@
           '<span class="chev">›</span></button>';
       }).join("") + "</div>" +
       '<p class="imm-note">已点亮 <b>' + earned + "</b>/" + RS.badges.length + " 个称号 · 每完成一次 +1 颗专注星星</p>";
-    p.foot.innerHTML = '<a class="btn ghost" href="#/today">先不用了，回今天</a>';
+    p.foot.innerHTML = '<a class="btn ghost" href="#/break">先不用了，去打断页</a>';
   }
 
   function immLoading(mode) {
@@ -1265,7 +1606,7 @@
       '<canvas id="sk" aria-label="按住来回擦，擦掉灰色乱码"></canvas></div>' +
       '<div class="bar" style="margin-top:14px"><i id="sbar"></i></div>' +
       '<p class="tiny" style="text-align:center" id="spct">擦掉 0%</p>';
-    p.foot.innerHTML = '<a class="imm-escape" href="#/today">先不做了，回今天</a>';
+    p.foot.innerHTML = '<a class="imm-escape" href="#/break">先不做了，去打断页</a>';
 
     var cv = $("#sk"), ctx = cv.getContext("2d"), wrap = $("#scr");
     var cols = 14, rows = 20, grid = [], pct = 0, done = false;
@@ -1327,7 +1668,7 @@
       '<div class="sea"><i class="bub b1"></i><i class="bub b2"></i><i class="bub b3"></i><i class="bub b4"></i>' +
       '<button class="bigbub" id="bub" type="button"><span id="bubTxt">按住</span></button></div>' +
       '<p class="imm-kicker" id="bphase"></p>';
-    p.foot.innerHTML = '<a class="imm-escape" href="#/today">先不做了，回今天</a>';
+    p.foot.innerHTML = '<a class="imm-escape" href="#/break">先不做了，去打断页</a>';
 
     var bub = $("#bub"), txt = $("#bubTxt"), phase = $("#bphase");
     // 按墙钟算按压时长：后台标签页会把 setInterval 降到 1s，逐次累加 0.1 会算慢
@@ -1398,7 +1739,7 @@
 
   function immLanding() {
     var p = immParts(), steps = RS.steps, i = 0, secs = RS.stepSeconds;
-    p.foot.innerHTML = '<a class="imm-escape" href="#/today">先不做了，回今天</a>';
+    p.foot.innerHTML = '<a class="imm-escape" href="#/break">先不做了，去打断页</a>';
     function draw() {
       var s = steps[i];
       p.body.innerHTML =
@@ -1450,36 +1791,40 @@
       '<blockquote class="finish-speech">' + E.esc(RS.end.speech) + "</blockquote>" +
       '<p class="tiny">已收集 <b>' + r.total + "</b> 颗专注星星 · 称号在「我的」里看</p>" +
       '<p class="tiny">' + E.esc(RS.end.local) + "</p></div>";
-    p.foot.innerHTML = '<a class="btn" href="#/today">' + E.esc(RS.end.exit) + "</a>" +
+    p.foot.innerHTML = '<a class="btn" href="#/break">' + E.esc(RS.end.exit) + "</a>" +
       '<button class="btn ghost" type="button" data-again="1">' + E.esc(RS.end.again) + "</button>";
   }
 
   /* ---------------- 路由 ---------------- */
-  var ROUTES = { today: vToday, break: vBreak, journal: vJournal, scale: vScale, talk: vTalk, more: vMore, help: vHelp, parents: vParents, sources: vSources, privacy: vPrivacy, reset: vReset, what: vWhat };
-  var TABS = { today: 1, break: 1, scale: 1, more: 1 };
+  var ROUTES = { explore: vExplore, scale: vScale, identify: vIdentify, ground: vGround, record: vRecord, records: vRecords, break: vBreak, journal: vJournal, talk: vTalk, more: vMore, help: vHelp, parents: vParents, sources: vSources, privacy: vPrivacy, reset: vReset, what: vWhat };
+  var TABS = { explore: 1, break: 1, talk: 1, more: 1 };
+  var TAB_OF = { explore: "#/", scale: "#/", identify: "#/", ground: "#/", record: "#/", reset: "#/", break: "#/break", talk: "#/talk", more: "#/more", records: "#/more", journal: "#/more", what: "#/more", help: "#/more", parents: "#/more", sources: "#/more", privacy: "#/more" };
+  var BACK = { scale: "#/", identify: "#/", ground: "#/", record: "#/", records: "#/more", journal: "#/more", reset: "#/break", what: "#/more", help: "#/more", parents: "#/more", sources: "#/more", privacy: "#/more" };
+  var curBack = "#/";
 
   function render() {
-    var seg = (location.hash || "#/today").replace(/^#\//, "").split("/");
+    var seg = (location.hash || "#/").replace(/^#\//, "").split("/");
     clearTimers();
     document.body.classList.remove("imm-on");
     if (seg[0] === "card" && seg[1]) {
       vCard(seg[1]);
       var c = D.cards.filter(function (x) { return x.id === seg[1]; })[0];
       pageTitle.textContent = "打断"; pageSub.textContent = c ? c.title : "";
-      backBtn.hidden = false; markTab("#/break"); return;
+      backBtn.hidden = false; curBack = "#/break"; markTab("#/break"); return;
     }
-    var name = ROUTES[seg[0]] ? seg[0] : "today";
+    var name = ROUTES[seg[0]] ? seg[0] : "explore";
     var meta = TITLES[name];
-    pageTitle.textContent = meta[0]; pageSub.textContent = name === "today" ? "" : meta[1];
+    pageTitle.textContent = meta[0]; pageSub.textContent = name === "explore" ? "" : meta[1];
     backBtn.hidden = !!TABS[name];
+    curBack = BACK[name] || "#/";
     ROUTES[name]();
-    markTab(name === "talk" || name === "journal" ? "#/more" : "#/" + name);
+    markTab(TAB_OF[name] || "#/");
     window.scrollTo(0, 0);
   }
   function markTab(href) {
     $$("#tabbar a").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === href); });
   }
-  backBtn.addEventListener("click", function () { history.back(); });
+  backBtn.addEventListener("click", function () { location.hash = curBack; });
   window.addEventListener("hashchange", render);
   render();
 })(window.RUMI_DATA, window.RUMI_ENGINE);
