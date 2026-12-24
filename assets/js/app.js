@@ -1820,7 +1820,10 @@
     ROUTES[name]();
     markTab(TAB_OF[name] || "#/");
     window.scrollTo(0, 0);
+    syncTopbar();
   }
+  function syncTopbar() { document.body.classList.toggle("scrolled", (window.scrollY || 0) > 4); }
+  window.addEventListener("scroll", syncTopbar, { passive: true });
   function markTab(href) {
     $$("#tabbar a").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === href); });
   }
