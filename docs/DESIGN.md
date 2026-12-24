@@ -132,15 +132,16 @@
 - **画布**：`max-width: 520px` 居中，`100dvh` 弹性高度，`env(safe-area-inset-*)` 处理刘海与底部横条；
   在桌面浏览器里表现为一部手机，在手机上就是全屏 App。
 - **背景层（真实暮色海面）**：全屏固定一层 `.ocean`，底图是本地照片 `assets/img/ocean-dusk.jpg`
-  （已调色成深暮色：冷灰蓝天空 → 灰玫瑰地平线 → 深青绿海面 → 柔化的暗浪与沙岸），
-  `object-fit:cover` 固定不随滚动，64s Ken Burns 缓慢推近；上面压三层——顶部压冷蓝、中段放开、
-  底部压暗的暮色纱 `.veil`，一道 19s 漂移的波光 `.sheen`，6 粒 24–36s 上浮的海萤 `.sparks`。
-  图片约 60KB，本地打包零请求；`prefers-reduced-motion` 下推近/波光/海萤全部停用。
-- **玻璃层（清透玻璃 + 暖白字）**：整页白字直接压在深暮色海面上（对应潮汐的 Home）：
-  卡片 `var(--glass-fill) rgba(255,255,255,.15→.08)` + `backdrop-filter: blur(18px) saturate(1.3)`，
-  只留一圈细白边 `rgba(255,255,255,.36)` 和一道 1px 顶光，不再用大渐变，避免发花；
-  输入框/选项用稍亮一档的 `--glass-strong rgba(255,255,255,.17)`；弹层是深色玻璃面板
-  `--panel rgba(28,32,42,.74)` + blur 26px。海面被照片调色与暮色纱压到亮度 33–126，
+  （已调色成明亮一点的暮色：灰蓝天空 → 玫瑰地平线 → 青绿海面 → 柔化的浪与暗沙岸），
+  `object-fit:cover` 固定不随滚动，64s Ken Burns 缓慢推近；上面压三层——顶部轻压冷蓝（24%）、中段放开（4%）、
+  底部压暗（28%）的暮色纱 `.veil`，一道 19s 漂移的波光 `.sheen`，6 粒 24–36s 上浮的海萤 `.sparks`。
+  图片约 68KB，本地打包零请求；`prefers-reduced-motion` 下推近/波光/海萤全部停用。
+- **玻璃层（烟熏玻璃 + 暖白字）**：整页白字直接压在暮色海面上（对应潮汐的 Home）。海面调亮后，
+  卡片由透明白改成一层薄薄的冷色烟熏玻璃 `var(--glass-fill) rgba(20,27,38,.36→.24)` +
+  `backdrop-filter: blur(18px) saturate(1.3)`，海面仍然从框里透出来，只留一圈细白边
+  `rgba(255,255,255,.34)` 和一道 1px 顶光，不再用大渐变，避免发花；输入框/选项用稍重一档的
+  `--glass-strong rgba(18,24,34,.36)`；弹层是深色玻璃面板 `--panel rgba(28,32,42,.74)` + blur 26px。
+  照片经调色与暮色纱后整页亮度约 35–145，烟熏玻璃把最亮的天空带（145）再压到约 105，
   暖白 `#FFF9F2` 与次要 `#DAD3CB` 的对比度都 ≥ 4.5:1。
   不支持 `backdrop-filter` 的浏览器退化为无模糊的半透明底，文字仍然可读。
 - **开场（探索首页第一屏）**：安静的一屏——转转轮（点一下暂停/继续）+ 标题「"想太多"解药」+
@@ -312,7 +313,7 @@ fanzhua-mini/
 ├─ assets/js/app.js           视图层：路由、表单、计时、图表、导入导出、上报队列
 ├─ assets/js/admin.js         汇总页：拉 /api/report、画 SVG、显示门槛状态
 ├─ assets/icon/               SVG 图标 + 512 PNG（主屏用）
-├─ assets/img/ocean-dusk.jpg  黄昏海面照片（背景层底图，本地打包 ~130KB）
+├─ assets/img/ocean-dusk.jpg  黄昏海面照片（背景层底图，本地打包 ~68KB）
 ├─ functions/index.ts         Sites Function 入口（运行时注入 SDK）
 ├─ functions/routes.mjs       接口：校验、入库、聚合（依赖注入，纯业务）
 ├─ schema.sql                 app.events 表结构（迁移 API 子集）

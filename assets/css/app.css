@@ -20,18 +20,18 @@
   --radius:var(--site-radius);
   --shadow:0 14px 40px -22px rgba(0,0,0,.55);
 
-  /* 清透玻璃：几乎不着色的一层水膜，海面直接从框里透出来；只留一圈细白边，不再用大渐变 */
-  --glass:rgba(255,255,255,.10);
-  --glass-strong:rgba(255,255,255,.17);
-  --glass-fill:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.08));
-  --glass-border:rgba(255,255,255,.36);
-  --glass-shadow:0 16px 38px -24px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.34);
+  /* 烟熏玻璃：海面亮了以后改用一层薄薄的冷色玻璃，海面从框里透出来但白字仍然清晰；只留一圈细白边 */
+  --glass:rgba(18,24,34,.24);
+  --glass-strong:rgba(18,24,34,.36);
+  --glass-fill:linear-gradient(180deg,rgba(20,27,38,.36),rgba(20,27,38,.24));
+  --glass-border:rgba(255,255,255,.34);
+  --glass-shadow:0 16px 38px -24px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.30);
   --glass-blur:18px;
   --panel:rgba(28,32,42,.74);
   --topbar-bg:linear-gradient(180deg,rgba(24,28,38,.88),rgba(24,28,38,.68));
 
   /* 照片上的暮色纱：顶部压一层冷蓝天光给白字垫底，中段放开让海面露出来，底部再压暗 */
-  --veil-top:rgba(20,25,36,.34); --veil-mid:rgba(20,26,36,.04); --veil-bottom:rgba(8,11,16,.36);
+  --veil-top:rgba(20,25,36,.24); --veil-mid:rgba(20,26,36,.04); --veil-bottom:rgba(8,11,16,.28);
   --sheen:rgba(255,196,150,.20);
   --spark:rgba(255,238,214,.7);
 
@@ -67,15 +67,15 @@
     --warn:#FFB0A0; --warn-soft:rgba(220,110,92,.24); --blue:#B6D6E6; --blue-soft:rgba(130,176,204,.20);
     --shadow:0 14px 40px -22px rgba(0,0,0,.7);
 
-    --glass:rgba(255,255,255,.08);
-    --glass-strong:rgba(255,255,255,.14);
-    --glass-fill:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.06));
-    --glass-border:rgba(255,255,255,.30);
-    --glass-shadow:0 16px 38px -24px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.26);
+    --glass:rgba(10,14,22,.30);
+    --glass-strong:rgba(10,14,22,.44);
+    --glass-fill:linear-gradient(180deg,rgba(10,16,26,.42),rgba(10,16,26,.28));
+    --glass-border:rgba(255,255,255,.28);
+    --glass-shadow:0 16px 38px -24px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.24);
     --panel:rgba(19,22,30,.82);
     --topbar-bg:linear-gradient(180deg,rgba(14,17,24,.92),rgba(14,17,24,.72));
 
-    --veil-top:rgba(10,14,22,.46); --veil-mid:rgba(10,14,22,.08); --veil-bottom:rgba(4,6,10,.48);
+    --veil-top:rgba(10,14,22,.34); --veil-mid:rgba(10,14,22,.06); --veil-bottom:rgba(4,6,10,.38);
     --sheen:rgba(255,190,140,.14);
     --spark:rgba(255,236,210,.55);
 
@@ -547,6 +547,7 @@ body.scrolled .topbar{
 .pill.gray{background:var(--glass);color:var(--muted)}
 .stat{background:var(--glass);border-color:var(--glass-border);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .msg.them{background:var(--glass);border-color:var(--glass-border)}
+.msg.sys{background:var(--glass)}
 blockquote{background:var(--glass)}
 .bgd{border-color:var(--glass-border)}
 /* 全屏重启不跟浅色主题走：夜里的一片暖沙滩，和照片里最后那道光一样 */
