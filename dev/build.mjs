@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "dist");
 
-const FILES = ["index.html", "admin.html", "manifest.json", ".nojekyll"];
+const FILES = ["index.html", "manifest.json", ".nojekyll"];
 const DIRS = ["assets/css", "assets/js", "assets/icon", "assets/img"];
 
 async function copyTree(from, to) {

@@ -1,20 +1,14 @@
--- 反刍打断 · 匿名上报表（app.events）
+-- 反刍打断 · 访问计数表（app.visits）
+-- 一行 = 一次页面打开：随机行号 + 北京日期 + 服务器时间。
+-- 没有设备代号、没有 IP、没有文字、没有分数；不读请求体，所以别的什么都进不来。
 -- 只使用迁移 API 支持的子集：CREATE TABLE app.<t> / 普通 CREATE INDEX。
--- 类型限定 boolean|integer|bigint|text|uuid|timestamptz|jsonb（日期用 text YYYY-MM-DD）。
--- 不放 CHECK、不放生成列、不放种子数据；访问权全部由 Function 持有，
--- 迁移计划的 accessPolicies 为空数组，匿名与登录角色都拿不到表权限。
+-- 访问权全部由 Function 持有（迁移计划 accessPolicies 为空数组），匿名与登录角色都拿不到表权限。
 
-CREATE TABLE app.events (
+CREATE TABLE app.visits (
   id uuid PRIMARY KEY,
-  device_id text NOT NULL,
-  entry_date text NOT NULL,
-  kind text NOT NULL,
-  level_score integer,
-  card_id text,
-  before_score integer,
-  after_score integer,
+  day text NOT NULL,
   created_at timestamptz NOT NULL
 );
 
-CREATE INDEX events_entry_date_idx ON app.events (entry_date);
-CREATE INDEX events_created_at_idx ON app.events (created_at);
+CREATE INDEX visits_day_idx ON app.visits (day);
+CREATE INDEX visits_created_at_idx ON app.visits (created_at);

@@ -12,38 +12,27 @@ const TYPES = {
   ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain; charset=utf-8"
 };
 
-function pad(n) { return String(n).padStart(2, "0"); }
+// 与 routes.mjs 一致：按北京时间划天。
 function dayKey(offsetDays = 0) {
-  const d = new Date(Date.now() - offsetDays * 86400000);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return new Date(Date.now() - offsetDays * 86400000 + 8 * 3600000).toISOString().slice(0, 10);
 }
-function uuid(n) {
+function uuid() {
   const hex = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
-  void n;
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 15)}-a${hex.slice(16, 18)}-${hex.slice(20)}`;
 }
 
-// 假数据：6 台设备 × 7 天，刚过 MIN_DEVICES 门槛，本地预览能直接看到分组明细。
+// 假数据：过去 7 天每天的访问次数（今天少一点，看起来像刚开站）。
 function seed() {
-  const CARDS = ["land", "breath", "camera", "move", "next"];
+  const perDay = [34, 51, 47, 62, 58, 71, 66]; // 今天 … 6 天前
   const rows = [];
-  for (let d = 0; d < 7; d++) {
-    for (let p = 0; p < 6; p++) {
-      if (d % 2 === 1 && p === 5) continue;
-      const level = 3 + ((d * 3 + p * 5) % 7);
+  perDay.forEach((count, d) => {
+    for (let i = 0; i < count; i++) {
       rows.push({
-        id: uuid(), device_id: `dev${p}`.padEnd(32, "0"), entry_date: dayKey(d), kind: "check",
-        level_score: level, card_id: null, before_score: null, after_score: null,
-        created_at: new Date(Date.now() - d * 86400000).toISOString()
-      });
-      const before = level, after = Math.max(0, before - (1 + (p % 3)));
-      rows.push({
-        id: uuid(), device_id: `dev${p}`.padEnd(32, "0"), entry_date: dayKey(d), kind: "break",
-        level_score: null, card_id: CARDS[(d + p) % CARDS.length], before_score: before, after_score: after,
-        created_at: new Date(Date.now() - d * 86400000).toISOString()
+        id: uuid(), day: dayKey(d),
+        created_at: new Date(Date.now() - d * 86400000 - i * 60000).toISOString()
       });
     }
-  }
+  });
   return rows;
 }
 
@@ -63,7 +52,7 @@ async function serveStatic(pathname) {
   }
 }
 
-console.log(`本地预览 http://127.0.0.1:${port}  ·  接口前缀 /functions/v1/app  ·  假数据 ${db._rows.length} 行`);
+console.log(`本地预览 http://127.0.0.1:${port}  ·  接口前缀 /functions/v1/app  ·  假数据 ${db._rows.length} 行访问记录`);
 Deno.serve({ port, hostname: "127.0.0.1" }, async request => {
   const url = new URL(request.url);
   if (url.pathname.startsWith("/functions/v1/") || url.pathname.startsWith("/app")) {

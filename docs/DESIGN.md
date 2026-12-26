@@ -115,10 +115,10 @@
 │         ├ /talk      陪练：AI（DeepSeek / 豆包）或本地 5 步流程（今天、打断、写下来分流都能进）
 │         └ /journal   写下来分流：写一条 → 自动分类（命中词可见，可手动改）· 全部记录 · 折叠的 4 天表达性书写
 ├─ 自评   /scale     反刍风格自评：入口 → 一次一题向导（10 题，选完自动下一题）→ 结果 · 两周打卡趋势 · 出处与免责
-└─ 我的   /more      数据概览 · 60 秒重启称号 · 写下来分流 · 反刍是什么 · 求助 · 家长老师 · 数据与隐私 · 来源 · 全站匿名趋势
+└─ 我的   /more      数据概览 · 60 秒重启称号 · 写下来分流 · 反刍是什么 · 求助 · 家长老师 · 数据与隐私 · 来源 · 访问次数
           ├ /help      12356 · 打不通时的替代路径 · 何时该找专业帮助
           ├ /parents   先别说这三句 / 有用的动作 / 信号
-          ├ /privacy   本地说明 · AI 陪练联网说明 · 导出 JSON · 导入 · 立即清空
+          ├ /privacy   本地说明 · 访问次数怎么数 · AI 陪练联网说明 · 导出 JSON · 导入 · 立即清空
           └ /sources   16 条文献与官方来源 + 词表公开 + 做不到什么
 ```
 
@@ -194,14 +194,11 @@
   "coachState":{ "node": "s1", "done": false },
   "worry":     { "time": "19:30", "list": "" },
   "nextCard":  { "fixed": "", "mine": "", "act": "" },
-  "resets":    { "total": 0, "byMode": { "scratch": 0, "breath": 0, "landing": 0 }, "badges": [] },
-  "device":    "",   // 32 位随机十六进制，只在开关打开时才生成；可一键重置
-  "upload":    false // 上报开关，默认关；导入旧数据后强制回到关
+  "resets":    { "total": 0, "byMode": { "scratch": 0, "breath": 0, "landing": 0 }, "badges": [] }
 }
 ```
 
-另有一个待发队列 `localStorage["fanzhua.pending"]`（上限 200 条）：断网/后端 5xx 时留在本机重试，
-成功一条摘一条，4xx 视为"这条永远不会被接受"直接丢弃，不让队列无限长。
+（2026-12-26 起不再有 `device` / `upload` 字段，也没有 `fanzhua.pending` 待发队列；旧数据里残留的这两个字段在启动和导入时删掉。）
 
 **唯一的"算法"是词表分流**（`engine.js: classify()`）：字符串包含匹配，命中词原样显示给用户，
 四类结果 `repeat / action / mixed / unknown`，全部可手动改。刻意不做语义模型——
@@ -235,22 +232,22 @@
 
 静态版**不需要后端就能成立**——GitHub Pages 那个域名上，`apiBase` 是空的，一个请求都不发。
 
-正式站点（`https://rumi-break-t3tamdheczu.qoder.zone/`）多了两件事：**匿名数字上报 + 全站汇总**，以及 **AI 陪练转发**（`/api/chat`）。
+正式站点（`https://rumi-break-t3tamdheczu.qoder.zone/`）的后端只做两件事：**记访问次数**（`/api/visit`、`/api/visits`）和 **AI 陪练转发**（`/api/chat`）。
 
 | 想干的事 | 状态 | 敏感文字出不出设备 |
 |---|---|---|
-| 跨设备看趋势（匿名聚合） | **已上线**：`functions/` + 一张 `app.events` | 不出。只发日期、0–10 的分、卡片 id |
-| 真对话（陪练接大模型） | **已上线**（需管理员在 Sites Secrets 填 `DEEPSEEK_API_KEY` / `ARK_API_KEY`）：服务端转发，不出现在数据库 | 只在你主动选 AI 模式并点发送时出，经同源 Function 给所选模型服务商；命中危机词的不发 |
+| 知道「今天有多少人打开」 | **已上线**：`functions/` + 一张 `app.visits`（只数行数） | 不出。每行只有随机 uuid + 北京日期 + 服务器时间 |
+| 真对话（陪练接大模型） | **已上线**（需管理员在 Sites Secrets 填 `DEEPSEEK_API_KEY` / `ARK_API_KEY`）：服务端转发，不落库不写日志 | 只在你主动选 AI 模式并点发送时出，经同源 Function 给所选模型服务商；命中危机词的不发 |
 
-三条设计约束：上传开关默认关闭且**只在 `*.qoder.zone` / `localhost` 生效**；
-量表得分与危机词命中**不发**；窗口内设备不足 5 台时接口只回总数、明细清空——
-小样本的分组统计能反推出一个人，那就不算匿名。
+一条设计约束：**后端能存的东西越少越好**。2026-12-26 把原来的「匿名数字事件上报 + 全站聚合 + admin.html 汇总页」整套删了——
+前端不再生成设备代号、没有上传开关和待发队列；访问计数每次打开只加一行、不带请求体，所以没有「个人」可记。
+`visits` 保留 90 天，写入时按 5% 概率顺手清掉过期的行。
 
 AI 陪练的四条约束：密钥只在服务端环境变量里，不进仓库和前端；上游地址与模型 id 白名单写死在 `routes.mjs`；
 服务端只转发最近 12 条、每条 ≤ 600 字，输出过滤诊断/用药词并截到 120 字；危机词前后端各拦一次，命中即回 12356 求助卡、不调上游。
-GitHub Pages 镜像没有 `apiBase`，只有本地 5 步流程，一个请求都不发。
+GitHub Pages 镜像没有 `apiBase`，没有访问计数、只有本地 5 步流程，一个请求都不发。
 
-接口契约、聚合门槛、保留 30 天，以及上线时在云端真机测出来的四条 provider 约束，
+接口契约、时区与保留策略，以及上线时在云端真机测出来的三条 provider 约束，
 都在 `docs/BACKEND-ALIYUN.md` 第 9 节；同文档的 2–8 节保留**阿里云 FC + 百炼**方案作为换平台时的备选
 （示例代码在 `aliyun-fc/`，未部署）。本地一键复现整条链路：`deno run --allow-read --allow-net dev/server.mjs`。
 
@@ -302,24 +299,21 @@ GitHub Pages 镜像没有 `apiBase`，只有本地 5 步流程，一个请求都
 ```
 fanzhua-mini/
 ├─ index.html                 单页外壳 + tabbar（hash 路由，无需服务器重写）
-├─ admin.html                 全站匿名汇总（只读、noindex，不在导航里）
 ├─ manifest.json              添加到主屏幕
 ├─ .nojekyll                  关 Jekyll，纯静态
 ├─ assets/css/app.css         设计变量 + 组件（含暗色）
-├─ assets/css/admin.css       汇总页样式，同样只读 --site-* 变量
-├─ assets/js/config.js        按域名决定 apiBase / allowUpload（GitHub Pages 上=纯本地）
+├─ assets/js/config.js        按域名决定 apiBase（GitHub Pages 上=纯本地）
 ├─ assets/js/data.js          内容层：8 张卡、10 题、词表、来源 —— 改文案只动这里
 ├─ assets/js/engine.js        逻辑层：分流 / 危机 / 建议 / 陪练状态机（纯函数，可单测）
-├─ assets/js/app.js           视图层：路由、表单、计时、图表、导入导出、上报队列
-├─ assets/js/admin.js         汇总页：拉 /api/report、画 SVG、显示门槛状态
+├─ assets/js/app.js           视图层：路由、表单、计时、图表、导入导出、访问计数
 ├─ assets/icon/               SVG 图标 + 512 PNG（主屏用）
 ├─ assets/img/ocean-dusk.jpg  黄昏海面照片（背景层底图，本地打包 ~68KB）
 ├─ functions/index.ts         Sites Function 入口（运行时注入 SDK）
-├─ functions/routes.mjs       接口：校验、入库、聚合（依赖注入，纯业务）
-├─ schema.sql                 app.events 表结构（迁移 API 子集）
+├─ functions/routes.mjs       接口：访问计数 + AI 陪练转发（依赖注入，纯业务）
+├─ schema.sql                 app.visits 表结构（迁移 API 子集）
 ├─ dev/build.mjs              把公开文件拷进 dist/，顺手挡住绝对路径资源
 ├─ dev/server.mjs             本地一键：静态 + 真接口 + 假依赖
-├─ dev/test.mjs               46 条回归（接口 38 + 重启纯逻辑 8）
+├─ dev/test.mjs               96 条回归（接口 64 + 重启/四环节纯逻辑 32）
 ├─ docs/DESIGN.md             本文
 ├─ docs/BACKEND-ALIYUN.md     已部署接口 + 阿里云备选方案与合规清单
 └─ aliyun-fc/chat.js          FC 函数示例代码（未部署，备选）
@@ -364,14 +358,14 @@ fanzhua-mini/
 - **感官降落**：15s 只是节奏提示，**时间到不锁按钮、不判失败**——找到了就点"找到了"，
   找不到就继续找，文案明说"时间到也没关系"。倒计时是给"不知道要待多久"的人一个容器。
 
-### 15.3 成就系统（本地，不进上报）
+### 15.3 成就系统（只存本地）
 
 4 个称号：初阶反刍终结者（第 1 次）、深海呼吸大师（呼吸 3 次）、乱码清道夫（擦除 3 次）、
 感官降落员（降落 3 次）。判定是纯函数 `engine.resetBadges(resets)`，状态只写
 `localStorage` 的 `resets` 字段，在结算页和「我的」页展示。
 
 **设计边界**：称号不做排行榜、不做连续打卡、不设过期——避免把"缓解反刍"变成新的 KPI 焦虑。
-`resets` 不进上报通道：重启次数与模式偏好和量表分数同级，属于"可能反推出个人状态"的数据。
+`resets` 不出设备：重启次数与模式偏好和量表分数同级，属于"可能反推出个人状态"的数据，后端根本收不到。
 
 ### 15.4 「反刍是什么」页（/what）
 

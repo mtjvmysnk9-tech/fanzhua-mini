@@ -8,7 +8,7 @@
     return {
       checks: [], breaks: [], journal: [], actions: [], writing: [], scale: null, coach: [], coachState: { node: "s1", done: false },
       chat: [], chatModel: "", worry: { time: "19:30", list: "" }, nextCard: { fixed: "", mine: "", act: "" },
-      resets: { total: 0, byMode: {}, badges: [] }, device: "", upload: false,
+      resets: { total: 0, byMode: {}, badges: [] },
       journey: { step: 0, rrs: null, identify: null, doneAt: 0 },
       groundCards: [], mood: [], feedback: []
     };
@@ -23,10 +23,13 @@
     return s;
   }
   var S = (function () {
+    try { localStorage.removeItem("fanzhua.pending"); } catch (e) { }   // 旧版本留下的“待补发队列”，已废弃
     try {
       var raw = localStorage.getItem(K);
       if (!raw) return blank();
-      return fillDefaults(JSON.parse(raw), blank());
+      var s = fillDefaults(JSON.parse(raw), blank());
+      delete s.device; delete s.upload;   // 旧版本的上报字段，已废弃
+      return s;
     } catch (e) { return blank(); }
   })();
   function save() {
@@ -34,11 +37,9 @@
     catch (e) { toast("存不下了：浏览器可能禁用了本地存储"); }
   }
 
-  /* ---------------- 匿名上报（默认关，只有正式站点才存在这条通道） ---------------- */
+  /* ---------------- 访问计数：每打开一次页面 +1，只发一个空 POST ---------------- */
   var CFG = window.RUMI_CONFIG || {};
-  var PEND = "fanzhua.pending";
-  var MAX_PENDING = 200;
-  var uploadOn = function () { return !!(CFG.apiBase && CFG.allowUpload && S.upload); };
+  var visit = null;
 
   function randHex(n) {
     var b = new Uint8Array(n), out = "";
@@ -51,61 +52,23 @@
     var h = randHex(16);
     return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
   }
-  // 设备代号：随机、不换行、不含任何可读信息；清空数据时一并删掉。
-  function deviceId() {
-    if (!S.device) { S.device = randHex(16); save(); }
-    return S.device;
+  function renderVisit() {
+    var el = $("#visitCount");
+    if (!el || !visit) return;
+    el.innerHTML = "今天 <b>" + E.esc(String(visit.today)) + "</b> 次 · 累计 <b>" + E.esc(String(visit.total)) + "</b> 次访问";
   }
-  function getPending() {
-    try { var p = JSON.parse(localStorage.getItem(PEND)); return Array.isArray(p) ? p : []; }
-    catch (e) { return []; }
-  }
-  function setPending(list) {
-    try { localStorage.setItem(PEND, JSON.stringify(list.slice(-MAX_PENDING))); } catch (e) { }
-  }
-  // 只排数字：哪天、哪一档、哪张卡、前后各几分。文字一律不进这个函数。
-  function enqueue(kind, data) {
-    if (!uploadOn()) return;
-    var list = getPending();
-    list.push({ id: newId(), day: E.dayKey(), kind: kind, level: data.level, before: data.before, after: data.after, card_id: data.card_id });
-    setPending(list);
-    flush();
-  }
-  var flushing = false;
-  function flush() {
-    if (flushing || !uploadOn()) return;
-    var list = getPending();
-    if (!list.length) return;
-    flushing = true;
-    var batch = list.slice(0, 50);
+  // 不带请求体、不带任何本机数据：服务端只回今日 / 累计两个数，失败也不影响任何功能。
+  function pingVisit() {
+    if (!CFG.apiBase) return;
     var ctl = ("AbortController" in window) ? new AbortController() : null;
     var timer = ctl ? setTimeout(function () { ctl.abort(); }, CFG.timeoutMs || 8000) : null;
-    fetch(CFG.apiBase + "/api/events/batch", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ device_id: deviceId(), events: batch }),
-      signal: ctl ? ctl.signal : undefined
-    }).then(function (res) {
-      return res.json().then(function (j) { return { ok: res.ok, status: res.status, j: j }; });
-    }).then(function (r) {
-      // 只把这一批的 id 从队列里摘掉，别的批次（可能正在飞）不受影响。
-      var ids = {};
-      batch.forEach(function (e) { ids[e.id] = 1; });
-      var drop = r.ok || (r.status >= 400 && r.status < 500);
-      if (drop) setPending(getPending().filter(function (e) { return !ids[e.id]; }));
-    }).catch(function () { /* 断网/超时：下次打开页面再补发 */ })
-      .then(function () { flushing = false; });
-  }
-  function siteReport(days, done) {
-    if (!CFG.apiBase) { done(null); return; }
-    var ctl = ("AbortController" in window) ? new AbortController() : null;
-    var timer = ctl ? setTimeout(function () { ctl.abort(); }, CFG.timeoutMs || 8000) : null;
-    fetch(CFG.apiBase + "/api/report?days=" + days, { headers: { accept: "application/json" }, signal: ctl ? ctl.signal : undefined })
+    fetch(CFG.apiBase + "/api/visit", { method: "POST", signal: ctl ? ctl.signal : undefined })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { done(j); }).catch(function () { done(null); })
+      .then(function (j) { if (j && j.ok) { visit = { today: j.today, total: j.total }; renderVisit(); } })
+      .catch(function () { /* 断网/超时：忽略，下次打开再数 */ })
       .then(function () { if (timer) clearTimeout(timer); });
   }
-  setTimeout(function () { flush(); }, 1200);
+  setTimeout(function () { pingVisit(); }, 400);
 
   /* ---------------- 小工具 ---------------- */
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -183,33 +146,6 @@
       '<line class="axis" x1="' + P + '" y1="' + y(5) + '" x2="' + (W - P) + '" y2="' + y(5) + '" stroke-dasharray="3 4"/>' + line + dots + "</svg>";
   }
 
-  /* ---------------- 全站匿名趋势（只读，来自同源 Function） ---------------- */
-  function siteTrendPlaceholder() { return '<div class="empty">正在读取全站汇总……</div>'; }
-  function siteTrendHTML(r) {
-    if (!r) return '<div class="empty">汇总接口没响应。这条不影响你本机的任何记录。</div>';
-    if (r.insufficient) return '<div class="empty">开启上传的设备还不到 ' + (r.min_devices || 5) +
-      " 台，全站分组数字先不出。人够了这里自动亮。当前只公布总数：事件 " + r.events + " 条。</div>";
-    var days = r.per_day || [];
-    var vals = days.map(function (d) { return d.mean_level; });
-    var brks = days.map(function (d) { return d.breaks; });
-    var cardRow = (r.cards || []).slice(0, 3).map(function (c) {
-      var name = (D.cards.filter(function (x) { return x.id === c.id; })[0] || {}).title || c.id;
-      return '<div class="stat"><b>' + c.uses + "</b><span>" + E.esc(name) + (c.mean_drop === null ? "" : " 均降 " + c.mean_drop) + "</span></div>";
-    }).join("");
-    return (days.length > 1 ? spark(days.map(function (d) { return d.day; }), vals, brks) : "") +
-      '<div class="stats"><div class="stat"><b>' + r.devices + "</b><span>开启上传的设备</span></div>" +
-      '<div class="stat"><b>' + r.person_days + "</b><span>人·日样本</span></div>" +
-      '<div class="stat"><b>' + (r.mean_drop === null ? "—" : r.mean_drop) + "</b><span>打断后平均降(分)</span></div>" +
-      cardRow + "</div>" +
-      '<p class="tiny" style="margin-top:10px">以上是把所有人的数字加在一起算的，不含文字、不含排名；样本少于 5 台设备时分组数字不生成。' +
-      "生成时间 " + E.esc(String(r.generated_at || "").slice(0, 16).replace("T", " ")) + " UTC。</p>";
-  }
-  function renderSiteTrend() {
-    var el = $("#siteTrend");
-    if (!el) return;
-    siteReport(14, function (r) { if ($("#siteTrend") === el) el.innerHTML = siteTrendHTML(r); });
-  }
-
   /* ---------------- 危机卡 ---------------- */  function crisisHTML() {
     return '<div class="crisis"><h3>先处理安全，再处理想法</h3><ol>' +
       D.help.steps.map(function (s) { return "<li>" + E.esc(s) + "</li>"; }).join("") + "</ol>" +
@@ -278,7 +214,7 @@
       '<a class="btn hero-cta" href="' + nextStageHref() + '" id="startExplore">开始探索</a>' +
       '<p class="hero-meta">' + (done ? "四个环节都完成了 · 可以随时再走一遍"
         : st > 0 ? "上次停在" + STEP_NAME[st] + " · 点上面接着来"
-          : "4 个环节 · 全程不联网、不上传") + "</p>" +
+          : "4 个环节 · 不用注册 · 记录只存这台设备") + "</p>" +
       "</section>" +
       '<section class="sec" id="stagesSec">' +
       '<div class="row between"><h2>这趟探索会经过 4 个环节</h2>' +
@@ -924,7 +860,6 @@
     $("#record").addEventListener("click", function () {
       S.breaks.push({ ts: Date.now(), cardId: c.id, before: +b.value, after: +a.value });
       save();
-      enqueue("break", { before: +b.value, after: +a.value, card_id: c.id });
       toast("存下了，降 " + (+b.value - +a.value) + " 分");
       b.value = a.value; $("#b4v").textContent = a.value;
     });
@@ -1388,17 +1323,18 @@
       menu("#/help", "热", "求助与热线", "现在就打 · 也教怎么判断该不该找专业帮助", "a") +
       menu("#/parents", "长", "家长 / 老师怎么说", "别陪着一起绕圈（共同反刍）", "b") +
       menu("#/privacy", "隐", "数据与隐私",
-        cfg.apiBase ? (S.upload ? "匿名数字上报：已开启 · AI 陪练会联网 · 可在这一页关掉" : "匿名数字上报：已关闭 · AI 陪练会联网 · 其余都在本机")
-          : "未配置后端 · 纯本地") +
+        cfg.apiBase ? "只记访问次数 · AI 陪练会联网 · 其余都在本机" : "未配置后端 · 纯本地") +
       menu("#/sources", "※", "来源与局限", "每句话的出处，以及做不到什么") +
       "</div></section>" +
-      (cfg.apiBase ? '<section class="sec"><h2>全站匿名趋势</h2><div class="card" id="siteTrend">' + siteTrendPlaceholder() + "</div></section>" : "") +
+      (cfg.apiBase ? '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">访问次数</h2>' +
+        '<p class="small" id="visitCount">正在读取…</p>' +
+        '<p class="tiny" style="margin-top:6px">每打开一次页面 +1，只记日期和次数，最多保留 90 天。不记你是谁、不记设备、不记你点了什么、写了什么、问了什么。</p></div></section>' : "") +
       '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">这个工具在做什么</h2>' +
       '<p class="small">反刍（rumination）指反复想负面事件的原因、含义和后果，而不去解决问题。它会让情绪低得更久，也和青少年的抑郁、焦虑症状相关。' +
       "四个探索环节陪你走一遍“了解 → 识别 → 安顿 → 记录”；停不下来时，还有 8 张当场能做的打断卡、60 秒重启和陪练。</p>" +
       '<p class="tiny" style="margin-top:8px">中科院心理所《中国国民心理健康发展报告（2019—2020）》：青少年抑郁症状检出率 24.6%（重度 7.4%）；小学约一成、初中约三成、高中接近四成。这是筛查阳性率，不等于确诊。</p></div></section>';
     clickHook = null;
-    if (cfg.apiBase) renderSiteTrend();
+    if (cfg.apiBase) renderVisit();
   }
 
   function vHelp() {
@@ -1448,29 +1384,28 @@
   }
 
   function vPrivacy() {
-    var pCount = getPending().length;
     view.innerHTML =
       '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:16px">默认：一切都在这台设备</h2>' +
       '<p class="small">自测答案、识别答题、54321 记录卡、情绪记录、体验反馈、打断记录、日志、书写、对话全部存在浏览器 localStorage（键名 <kbd>' + E.esc(K) + "</kbd>）。" +
       "没有账号、没有埋点、没有第三方脚本或 CDN。</p>" +
       (CFG.apiBase
-        ? '<div class="switch" style="margin-top:14px"><input type="checkbox" id="upSwitch" ' + (S.upload ? "checked" : "") +
-          ' aria-label="匿名数字上报开关"><div class="grow"><strong style="font-size:15px">匿名数字上报：' +
-          (S.upload ? "已开启" : "已关闭") + "</strong>" +
-          '<p class="tiny" style="margin-top:2px">开了之后，只把下面这几样数字发给本站后端；关了就一个字节都不发。</p></div></div>' +
-          '<p class="tiny" style="margin-top:12px">匿名上报会发：日期、卡片编号、打断前后各几分、一个随机设备代号（<code>' + E.esc(deviceId().slice(0, 8)) + "…</code>）。<br>" +
-          "匿名上报不会发：你写的任何文字、自测答案、识别答题、54321 记录、情绪记录、体验反馈、日志、书写、量表、陪练与 AI 对话内容、姓名、手机号、位置、通讯录。命中危机词的那一次即使开着也不发。</p>" +
-          '<p class="tiny" style="margin-top:8px">后端只保留 30 天；全站汇总按人·日合并，开启上传的设备不足 5 台时不生成分组数字。' +
-          (pCount ? "当前有 " + pCount + " 条在等设备联网补发。" : "当前没有待补发的数据。") + "</p>" +
-          '<div class="btns" style="margin-top:12px"><a class="btn ghost" href="admin.html">看全站汇总页</a>' +
-          '<button class="btn soft" id="dropPend" type="button">清掉待补发队列</button></div>'
-        : '<p class="tiny" style="margin-top:8px">后端状态：这个地址（' + E.esc(location.hostname) + "）是静态演示，没有上报通道，页面不会发出任何网络请求。</p>") +
+        ? '<p class="tiny" style="margin-top:12px">这个正式站会联网的只有两件事：<br>' +
+          "① <b>记一次访问</b>：每打开一次页面，多发一个空的请求；后端只落一行「北京日期 + 服务器时间 + 随机行号」，不存 IP、不存设备、不存你点了什么，最多保留 90 天。<br>" +
+          "② <b>AI 陪练</b>：只有你自己去「陪练」里选 DeepSeek 或豆包时，才把那几句话转给大模型生成回复；后端不保存、不写日志。<br>" +
+          "自测答案、识别答题、54321 记录、情绪记录、体验反馈、日志、书写、本地流程对话——一个字节都不会发给后端。</p>"
+        : '<p class="tiny" style="margin-top:8px">后端状态：这个地址（' + E.esc(location.hostname) + "）是纯静态镜像，没有访问计数、没有 AI 通道，页面不会发出任何网络请求。</p>") +
       "</div></section>" +
       '<section class="sec"><div class="list">' +
       '<div class="card item tap" id="exp"><div class="glyph">↓</div><div class="grow"><h3>导出成 JSON</h3><p>复制全部数据，自己存一份</p></div></div>' +
       '<div class="card item tap" id="imp"><div class="glyph a">↑</div><div class="grow"><h3>导入 / 换手机</h3><p>粘贴之前导出的 JSON</p></div></div>' +
-      '<div class="card item tap" id="clr"><div class="glyph a">✕</div><div class="grow"><h3>立刻清空全部数据</h3><p>含设备代号与待补发队列，不可撤销</p></div></div>' +
+      '<div class="card item tap" id="clr"><div class="glyph a">✕</div><div class="grow"><h3>立刻清空全部数据</h3><p>只清这台设备上的记录，不可撤销</p></div></div>' +
       '<a class="card item tap" href="#/help"><div class="glyph b">☏</div><div class="grow"><h3>如果现在很难受</h3><p>求助入口</p></div></a>' +
+      "</div></section>" +
+      '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">访问次数是怎么数的</h2>' +
+      (CFG.apiBase
+        ? '<p class="small">后端只有一张「访问」表，每行三样东西：一个随机行号、北京时间的日期、服务器写入的时间。没有设备代号，没有账号，没有 IP，没有你点的按钮、看的页面、写的字、问的问题。</p>' +
+          '<p class="tiny" style="margin-top:8px">每次打开页面只加一行，所以「今天多少次 / 累计多少次」就是数行数；超过 90 天的行会被自动清掉。它本来就不带你的任何东西，所以没有开关；不想被计数可以用浏览器的无痕窗口。</p>'
+        : '<p class="small">这个地址是纯静态镜像，不连后端，所以没有访问计数；页面也不会发任何网络请求来计数。</p>') +
       "</div></section>" +
       '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">AI 陪练会联网，其它功能不会</h2>' +
       (CFG.apiBase
@@ -1479,18 +1414,8 @@
         : '<p class="small">这个地址是纯静态镜像，没有 AI 通道：「陪练」只有本地流程（预设脚本，不联网、不上传）。AI 对话只在正式站 <a href="https://rumi-break-t3tamdheczu.qoder.zone/" target="_blank" rel="noopener">rumi-break-t3tamdheczu.qoder.zone</a> 可用。</p>') +
       "</div></section>" +
       '<section class="sec"><div class="card"><h2 style="margin:0 0 6px;font-size:15.5px">为什么坚持本地存</h2>' +
-      '<p class="small">反刍的内容往往是一个孩子最不愿被别人看到的那部分。把它默认写进云端，等于让工具本身变成风险来源。所以上报是关的，要你自己开；开也只走数字。唯一会联网的文字，是你主动在 AI 陪练里发给大模型的那几句。</p>' +
+      '<p class="small">反刍的内容往往是一个孩子最不愿被别人看到的那部分。所以本机之外只留访问次数——够知道「今天有多少人打开」就行；你的答案、记录、对话都不出这台设备。唯一会联网的文字，是你主动在 AI 陪练里发给大模型的那几句。</p>' +
       '<p class="tiny" style="margin-top:8px">后端代码在本仓库 <code>functions/</code> + <code>schema.sql</code>，另一条自建路径（阿里云函数计算）在 <code>docs/BACKEND-ALIYUN.md</code>。</p></div></section>';
-
-    var sw = $("#upSwitch");
-    if (sw) sw.addEventListener("change", function () {
-      S.upload = !!sw.checked; save();
-      sw.parentNode.querySelector("strong").textContent = "匿名数字上报：" + (S.upload ? "已开启" : "已关闭");
-      toast(S.upload ? "已开启：只发数字" : "已关闭：不再发出任何数据");
-      if (S.upload) flush();
-    });
-    var dp = $("#dropPend");
-    if (dp) dp.addEventListener("click", function () { setPending([]); vPrivacy(); toast("待补发队列已清空"); });
 
     $("#exp").addEventListener("click", function () {
       var txt = JSON.stringify(S, null, 2);
@@ -1507,17 +1432,16 @@
           var obj = JSON.parse($("#impt").value);
           if (!obj || typeof obj !== "object" || !Array.isArray(obj.checks) || !Array.isArray(obj.breaks)) throw new Error("bad");
           obj = fillDefaults(obj, blank());
-          // 上传开关只认这台设备上的这次操作，不从粘贴的 JSON 里继承。
-          obj.upload = false;
-          S = obj; save(); closeSheet(); location.hash = "#/"; toast("导入成功 · 上报仍是关闭状态");
+          delete obj.device; delete obj.upload;
+          S = obj; save(); closeSheet(); location.hash = "#/"; toast("导入成功");
         } catch (e) { toast("格式不对，没动你的数据"); }
       });
     });
     $("#clr").addEventListener("click", function () {
-      openSheet('<h2>确认清空？</h2><p class="small">这会删掉这台设备上本工具的全部记录：自测、识别答题、54321 记录卡、情绪记录与体验反馈、打断、日志、书写、对话，以及随机设备代号和还没发出去的补发队列。删完不能恢复。</p>' +
+      openSheet('<h2>确认清空？</h2><p class="small">这会删掉这台设备上本工具的全部记录：自测、识别答题、54321 记录卡、情绪记录与体验反馈、打断、日志、书写、对话。删完不能恢复。</p>' +
         '<button class="btn warn" id="clrgo" type="button" style="margin-top:12px">确认清空</button>');
       $("#clrgo").addEventListener("click", function () {
-        S = blank(); save(); setPending([]); closeSheet(); location.hash = "#/"; toast("已清空");
+        S = blank(); save(); closeSheet(); location.hash = "#/"; toast("已清空");
       });
     });
     clickHook = null;

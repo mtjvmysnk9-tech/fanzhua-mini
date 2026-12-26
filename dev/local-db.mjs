@@ -3,6 +3,7 @@
 //   支持 select(cols[, {count}]) / eq / gte / lte / lt / order(可多次) / limit(≤500) / range(a,b) / insert / delete
 //   不支持 insertIfAbsent 与 in（注入的客户端会直接抛 database_invalid_operation）
 //   insert 撞主键时整批失败，返回 { error: { code: "database_conflict", status: 409 } }
+//   count 是「命中总数」，在 limit / range 之前算（与 PostgREST 的 exact count 一致）
 
 const PAGE_LIMIT = 500;
 
@@ -17,13 +18,10 @@ export function createFakeDb(seed = []) {
   const rows = seed.map(r => ({ ...r }));
   const state = { deleted: 0, insertCalls: 0 };
 
-  const columnsOf = () => ({
-    id: "", device_id: "", entry_date: "", kind: "", level_score: null,
-    card_id: null, before_score: null, after_score: null, created_at: ""
-  });
+  const columnsOf = () => ({ id: "", day: "", created_at: "" });
 
   function query(table) {
-    if (table !== "events") throw new Error(`fake db 里没有表 ${table}`);
+    if (table !== "visits") throw new Error(`fake db 里没有表 ${table}`);
     let mode = "select", columns = null, cap = null, window = null, wantCount = false;
     const filters = [], ordering = [];
     let values = null;
